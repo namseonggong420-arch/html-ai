@@ -1,0 +1,1184 @@
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <!-- 모바일 웹앱(PWA) 지원 메타 태그 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#111318" />
+  <title>Agent Standup — AI 에이전트 화상 회의</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-main: #0f1117;
+      --bg-card: #181b23;
+      --bg-elevated: #202430;
+      --border-subtle: #2a2f3e;
+      --text-primary: #f3f4f6;
+      --text-muted: #9ca3af;
+    }
+
+    /* VS Code 라이트 테마 자동/수동 대응 */
+    body.theme-light {
+      --bg-main: #f3f4f6;
+      --bg-card: #ffffff;
+      --bg-elevated: #f8fafc;
+      --border-subtle: #e2e8f0;
+      --text-primary: #0f172a;
+      --text-muted: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    .surface-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .surface-elevated {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+    }
+
+    /* 화상 통화 타일 배경 패턴 */
+    .call-room-bg {
+      background: radial-gradient(circle at 50% 25%, rgba(56, 189, 248, 0.08) 0%, transparent 65%),
+                  linear-gradient(180deg, rgba(255,255,255,0.02) 0%, rgba(0,0,0,0.18) 100%);
+    }
+
+    /* 발화자 스포트라이트 링 */
+    .tile-spotlight {
+      box-shadow: 0 0 0 2px #38bdf8, 0 12px 30px -8px rgba(56, 189, 248, 0.35);
+    }
+    .tile-working {
+      box-shadow: 0 0 0 2px #f59e0b, 0 10px 25px -8px rgba(245, 158, 11, 0.28);
+    }
+    .tile-done {
+      box-shadow: 0 0 0 2px #10b981, 0 10px 25px -8px rgba(16, 185, 129, 0.28);
+    }
+
+    /* 캐릭터 상태별 애니메이션 */
+    @keyframes idleBreathe {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-3px); }
+    }
+
+    @keyframes workTyping {
+      0% { transform: translateY(0px) rotate(-1.5deg); }
+      50% { transform: translateY(-4px) rotate(1.5deg); }
+      100% { transform: translateY(0px) rotate(-1.5deg); }
+    }
+
+    @keyframes mouthTalk {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1.3); }
+    }
+
+    @keyframes steamFloat {
+      0% { transform: translateY(0); opacity: 0.8; }
+      100% { transform: translateY(-10px); opacity: 0; }
+    }
+
+    @keyframes bubblePop {
+      0% { transform: translateY(4px) scale(0.95); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    .state-idle .agent-body {
+      animation: idleBreathe 3.2s ease-in-out infinite;
+    }
+    .state-idle .coffee-steam {
+      animation: steamFloat 2.2s ease-out infinite;
+    }
+
+    .state-working .agent-body {
+      animation: workTyping 0.36s ease-in-out infinite;
+    }
+    .state-working .laptop-screen {
+      fill: #38bdf8;
+      filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.85));
+    }
+
+    .state-speaking .agent-mouth {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: mouthTalk 0.22s ease-in-out infinite;
+    }
+
+    .thought-bubble {
+      animation: bubblePop 0.25s ease-out forwards;
+    }
+
+    /* 커스텀 스크롤바 (VS Code 느낌) */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.45);
+    }
+
+    /* 모바일 하단 안전 영역 */
+    .safe-bottom {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 우측 상단 실시간 알림 토스트 -->
+  <div id="toast-container" class="fixed top-3 right-3 left-3 sm:left-auto z-50 flex flex-col gap-2 sm:max-w-sm pointer-events-none"></div>
+
+  <!-- =======================================================================
+       상단 스탠드업 콜 헤더 (VS Code 좁은 폭 & 모바일 완벽 대응)
+  ======================================================================== -->
+  <header class="sticky top-0 z-30 surface-card border-x-0 border-t-0 px-3 py-2.5 sm:px-5 sm:py-3">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
+      <!-- 좌측: 콜 타이틀 & 실시간 상태 -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white font-extrabold text-sm shrink-0 shadow">
+          AS
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight truncate">Agent Standup</h1>
+            <span id="live-pill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              LIVE
+            </span>
+          </div>
+          <p id="header-status" class="text-[11px] text-slate-400 truncate">에이전트 대기 중 · 프롬프트를 보내 스탠드업을 시작하세요</p>
+        </div>
+      </div>
+
+      <!-- 우측: 콜 컨트롤 미니 버튼 -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- 음성 브리핑(TTS) 토글 -->
+        <button id="btn-voice" onclick="toggleVoice()" title="완료 시 에이전트 음성 보고" class="p-2 sm:px-2.5 sm:py-1.5 rounded-xl surface-elevated hover:opacity-90 text-xs font-semibold flex items-center gap-1 transition">
+          <span id="voice-icon">🗣️</span>
+          <span class="hidden md:inline" id="voice-text">음성 보고</span>
+        </button>
+
+        <!-- 테마 전환 (VS Code 다크/라이트 대응) -->
+        <button onclick="toggleTheme()" title="다크/라이트 테마 전환" class="p-2 rounded-xl surface-elevated hover:opacity-90 text-xs transition">
+          <span id="theme-icon">🌙</span>
+        </button>
+
+        <!-- VS Code & 모바일 가이드 -->
+        <button onclick="openModal('modal-guide')" title="VS Code & 모바일 사용 가이드" class="p-2 sm:px-2.5 sm:py-1.5 rounded-xl surface-elevated hover:opacity-90 text-xs font-semibold flex items-center gap-1 transition">
+          <span>💻</span>
+          <span class="hidden sm:inline">VS Code·모바일</span>
+        </button>
+
+        <!-- API 키 설정 -->
+        <button onclick="openModal('modal-api')" class="px-2.5 py-2 sm:px-3 sm:py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-extrabold flex items-center gap-1 shadow transition">
+          <span>🔑</span>
+          <span class="hidden sm:inline">AI 연동</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =======================================================================
+       데스크톱/태블릿용 상단 뷰 전환 탭 (모바일은 하단 탭바로 전환)
+  ======================================================================== -->
+  <div class="hidden sm:block max-w-6xl w-full mx-auto px-5 pt-4">
+    <div class="inline-flex p-1 rounded-2xl surface-card gap-1">
+      <button id="desktop-tab-call" onclick="switchView('call')" class="px-4 py-2 rounded-xl bg-sky-500 text-slate-950 font-extrabold text-xs flex items-center gap-2 transition">
+        <span>📹 스탠드업 콜 (아바타 뷰)</span>
+        <span id="badge-tab-working" class="hidden px-1.5 py-0.5 rounded-full bg-slate-950 text-amber-300 text-[10px]">0</span>
+      </button>
+      <button id="desktop-tab-results" onclick="switchView('results')" class="px-4 py-2 rounded-xl text-slate-400 hover:text-slate-200 font-bold text-xs flex items-center gap-2 transition">
+        <span>🖥️ 화면 공유 &amp; 결과물 창</span>
+        <span id="badge-tab-done" class="hidden px-1.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-extrabold">0</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       메인 콘텐츠 영역
+  ======================================================================== -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 py-3 sm:px-5 sm:py-4 pb-24 sm:pb-6 flex flex-col gap-4">
+
+    <!-- *********************************************************************
+         [뷰 1] 스탠드업 콜 (화상 회의 타일 그리드 + 프롬프트 지시창)
+    ********************************************************************** -->
+    <section id="view-call" class="flex flex-col gap-4">
+
+      <!-- 화상 회의 에이전트 그리드 (모바일 1열 / 태블릿·VS Code 2~3열 / 데스크톱 3열) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+
+        <!-- 1. GEMINI 화상 타일 -->
+        <article id="tile-gemini" onclick="inspectAgent('gemini')" class="state-idle surface-card call-room-bg rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between relative cursor-pointer transition-all duration-300">
+          <!-- 상단 상태 바 -->
+          <div class="flex items-center justify-between gap-2 z-10">
+            <span id="status-gemini" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-800/90 text-slate-300 border border-slate-700/70">
+              <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+              대기 중
+            </span>
+            <div class="flex items-center gap-1.5">
+              <span id="rank-gemini" class="hidden px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-extrabold">🥇 1위</span>
+              <span id="timer-gemini" class="font-mono text-[11px] text-slate-400 bg-black/25 px-2 py-0.5 rounded-md">0.0s</span>
+            </div>
+          </div>
+
+          <!-- 생각 말풍선 (Agent Standup 핵심 요소) -->
+          <div class="min-h-[2.25rem] flex items-center justify-center my-2 z-10">
+            <div id="bubble-gemini" class="thought-bubble px-3 py-1 rounded-2xl surface-elevated text-[11px] text-slate-300 max-w-[92%] truncate">
+              ☕ 커피 마시며 호출 대기 중...
+            </div>
+          </div>
+
+          <!-- 일러스트 아바타 + 데스크 (SVG) -->
+          <div class="h-36 sm:h-40 flex items-end justify-center relative">
+            <svg viewBox="0 0 160 130" class="w-40 h-36 overflow-visible" xmlns="http://www.w3.org/2000/svg">
+              <!-- 배경 창문/선반 -->
+              <rect x="20" y="12" width="120" height="72" rx="10" fill="rgba(56,189,248,0.06)" stroke="rgba(148,163,184,0.12)" />
+              <!-- 캐릭터 본체 -->
+              <g class="agent-body">
+                <!-- 의자 등받이 -->
+                <rect x="52" y="54" width="56" height="42" rx="12" fill="#1e293b" />
+                <!-- 후드티 몸통 -->
+                <path d="M54 98 C54 74, 106 74, 106 98 Z" fill="#0284c7" />
+                <rect x="72" y="82" width="16" height="16" rx="4" fill="#38bdf8" />
+                <!-- 머리 -->
+                <circle cx="80" cy="54" r="21" fill="#fde68a" />
+                <!-- 머리카락 -->
+                <path d="M58 50 C58 31, 102 31, 102 50 C96 42, 64 42, 58 50 Z" fill="#1d4ed8" />
+                <!-- 블루 스마트 글래스 -->
+                <rect x="64" y="49" width="14" height="8" rx="3" fill="#0f172a" stroke="#38bdf8" stroke-width="1.8" />
+                <rect x="82" y="49" width="14" height="8" rx="3" fill="#0f172a" stroke="#38bdf8" stroke-width="1.8" />
+                <line x1="78" y1="53" x2="82" y2="53" stroke="#38bdf8" stroke-width="1.8" />
+                <!-- 입 (말할 때 애니메이션) -->
+                <ellipse class="agent-mouth" cx="80" cy="64" rx="4.5" ry="2.2" fill="#92400e" />
+              </g>
+              <!-- 책상 -->
+              <rect x="14" y="98" width="132" height="12" rx="4" fill="#334155" />
+              <!-- 노트북 -->
+              <rect x="54" y="74" width="52" height="24" rx="3" fill="#475569" stroke="#64748b" stroke-width="1.5" />
+              <rect class="laptop-screen" x="58" y="78" width="44" height="16" rx="2" fill="#0f172a" />
+              <!-- 커피잔 & 김 -->
+              <rect x="116" y="86" width="12" height="12" rx="2" fill="#f59e0b" />
+              <text class="coffee-steam" x="117" y="81" font-size="9">♨️</text>
+            </svg>
+          </div>
+
+          <!-- 하단 이름표 & 컨텍스트/토큰 바 -->
+          <div class="mt-2 pt-2.5 border-t border-slate-700/40 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shrink-0"></span>
+              <span class="text-xs font-extrabold truncate">Gemini</span>
+              <span id="mode-gemini" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0">Demo</span>
+            </div>
+            <div class="flex items-center gap-2 text-[10px] text-slate-400 font-mono shrink-0">
+              <span id="tokens-gemini">0 tok</span>
+              <div class="w-10 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                <div id="gauge-gemini" class="h-full bg-sky-400 w-0 transition-all duration-500"></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 2. CLAUDE 화상 타일 -->
+        <article id="tile-claude" onclick="inspectAgent('claude')" class="state-idle surface-card call-room-bg rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between relative cursor-pointer transition-all duration-300">
+          <div class="flex items-center justify-between gap-2 z-10">
+            <span id="status-claude" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-800/90 text-slate-300 border border-slate-700/70">
+              <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+              대기 중
+            </span>
+            <div class="flex items-center gap-1.5">
+              <span id="rank-claude" class="hidden px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-extrabold">🥇 1위</span>
+              <span id="timer-claude" class="font-mono text-[11px] text-slate-400 bg-black/25 px-2 py-0.5 rounded-md">0.0s</span>
+            </div>
+          </div>
+
+          <div class="min-h-[2.25rem] flex items-center justify-center my-2 z-10">
+            <div id="bubble-claude" class="thought-bubble px-3 py-1 rounded-2xl surface-elevated text-[11px] text-slate-300 max-w-[92%] truncate">
+              📖 문서 읽으며 작업 대기 중...
+            </div>
+          </div>
+
+          <div class="h-36 sm:h-40 flex items-end justify-center relative">
+            <svg viewBox="0 0 160 130" class="w-40 h-36 overflow-visible" xmlns="http://www.w3.org/2000/svg">
+              <rect x="20" y="12" width="120" height="72" rx="10" fill="rgba(249,115,22,0.06)" stroke="rgba(148,163,184,0.12)" />
+              <g class="agent-body">
+                <rect x="52" y="54" width="56" height="42" rx="12" fill="#292524" />
+                <!-- 웜 스웨터 -->
+                <path d="M54 98 C54 74, 106 74, 106 98 Z" fill="#c2410c" />
+                <path d="M68 82 L80 92 L92 82" fill="none" stroke="#fdba74" stroke-width="2.5" stroke-linecap="round" />
+                <!-- 머리 -->
+                <circle cx="80" cy="54" r="21" fill="#fed7aa" />
+                <!-- 오렌지 베레모 -->
+                <ellipse cx="81" cy="36" rx="23" ry="9" fill="#ea580c" />
+                <rect x="78" y="25" width="4" height="5" rx="2" fill="#ea580c" />
+                <!-- 동그란 안경 -->
+                <circle cx="71" cy="53" r="6" fill="none" stroke="#1e293b" stroke-width="2" />
+                <circle cx="89" cy="53" r="6" fill="none" stroke="#1e293b" stroke-width="2" />
+                <circle cx="71" cy="53" r="2" fill="#1e293b" />
+                <circle cx="89" cy="53" r="2" fill="#1e293b" />
+                <line x1="77" y1="53" x2="83" y2="53" stroke="#1e293b" stroke-width="2" />
+                <!-- 입 -->
+                <ellipse class="agent-mouth" cx="80" cy="64" rx="4.5" ry="2.2" fill="#9a3412" />
+              </g>
+              <rect x="14" y="98" width="132" height="12" rx="4" fill="#334155" />
+              <rect x="54" y="74" width="52" height="24" rx="3" fill="#475569" stroke="#64748b" stroke-width="1.5" />
+              <rect class="laptop-screen" x="58" y="78" width="44" height="16" rx="2" fill="#0f172a" />
+              <rect x="116" y="86" width="12" height="12" rx="2" fill="#ea580c" />
+              <text class="coffee-steam" x="117" y="81" font-size="9">♨️</text>
+            </svg>
+          </div>
+
+          <div class="mt-2 pt-2.5 border-t border-slate-700/40 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-orange-400 shrink-0"></span>
+              <span class="text-xs font-extrabold truncate">Claude</span>
+              <span id="mode-claude" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0">Demo</span>
+            </div>
+            <div class="flex items-center gap-2 text-[10px] text-slate-400 font-mono shrink-0">
+              <span id="tokens-claude">0 tok</span>
+              <div class="w-10 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                <div id="gauge-claude" class="h-full bg-orange-400 w-0 transition-all duration-500"></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 3. CHATGPT 화상 타일 -->
+        <article id="tile-chatgpt" onclick="inspectAgent('chatgpt')" class="state-idle surface-card call-room-bg rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between relative cursor-pointer transition-all duration-300 sm:col-span-2 lg:col-span-1">
+          <div class="flex items-center justify-between gap-2 z-10">
+            <span id="status-chatgpt" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-800/90 text-slate-300 border border-slate-700/70">
+              <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+              대기 중
+            </span>
+            <div class="flex items-center gap-1.5">
+              <span id="rank-chatgpt" class="hidden px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-extrabold">🥇 1위</span>
+              <span id="timer-chatgpt" class="font-mono text-[11px] text-slate-400 bg-black/25 px-2 py-0.5 rounded-md">0.0s</span>
+            </div>
+          </div>
+
+          <div class="min-h-[2.25rem] flex items-center justify-center my-2 z-10">
+            <div id="bubble-chatgpt" class="thought-bubble px-3 py-1 rounded-2xl surface-elevated text-[11px] text-slate-300 max-w-[92%] truncate">
+              🎧 헤드셋 쓰고 호출 대기 중...
+            </div>
+          </div>
+
+          <div class="h-36 sm:h-40 flex items-end justify-center relative">
+            <svg viewBox="0 0 160 130" class="w-40 h-36 overflow-visible" xmlns="http://www.w3.org/2000/svg">
+              <rect x="20" y="12" width="120" height="72" rx="10" fill="rgba(16,185,129,0.06)" stroke="rgba(148,163,184,0.12)" />
+              <g class="agent-body">
+                <rect x="52" y="54" width="56" height="42" rx="12" fill="#064e3b" />
+                <!-- 에메랄드 자켓 -->
+                <path d="M54 98 C54 74, 106 74, 106 98 Z" fill="#059669" />
+                <rect x="76" y="79" width="8" height="19" fill="#34d399" />
+                <!-- 헤드셋 밴드 -->
+                <path d="M56 54 A24 24 0 0 1 104 54" fill="none" stroke="#10b981" stroke-width="4.5" />
+                <!-- 머리 -->
+                <circle cx="80" cy="54" r="21" fill="#fef3c7" />
+                <!-- 머리카락 -->
+                <path d="M60 47 C62 32, 98 32, 100 47 C90 41, 70 41, 60 47 Z" fill="#0f172a" />
+                <!-- 헤드셋 이어컵 -->
+                <rect x="53" y="46" width="7" height="15" rx="3" fill="#10b981" />
+                <rect x="100" y="46" width="7" height="15" rx="3" fill="#10b981" />
+                <!-- 눈 -->
+                <circle cx="72" cy="53" r="2.4" fill="#0f172a" />
+                <circle cx="88" cy="53" r="2.4" fill="#0f172a" />
+                <!-- 입 -->
+                <ellipse class="agent-mouth" cx="80" cy="64" rx="4.5" ry="2.2" fill="#78350f" />
+              </g>
+              <rect x="14" y="98" width="132" height="12" rx="4" fill="#334155" />
+              <rect x="54" y="74" width="52" height="24" rx="3" fill="#475569" stroke="#64748b" stroke-width="1.5" />
+              <rect class="laptop-screen" x="58" y="78" width="44" height="16" rx="2" fill="#0f172a" />
+              <rect x="116" y="86" width="12" height="12" rx="2" fill="#10b981" />
+              <text class="coffee-steam" x="117" y="81" font-size="9">♨️</text>
+            </svg>
+          </div>
+
+          <div class="mt-2 pt-2.5 border-t border-slate-700/40 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+              <span class="text-xs font-extrabold truncate">ChatGPT</span>
+              <span id="mode-chatgpt" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0">Demo</span>
+            </div>
+            <div class="flex items-center gap-2 text-[10px] text-slate-400 font-mono shrink-0">
+              <span id="tokens-chatgpt">0 tok</span>
+              <div class="w-10 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                <div id="gauge-chatgpt" class="h-full bg-emerald-400 w-0 transition-all duration-500"></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+      </div>
+
+      <!-- 프롬프트 작업 지시 & 콜 컨트롤 바 -->
+      <section class="surface-card rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3">
+        <!-- 참여 에이전트 체크박스 & 알림 권한 -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[11px] font-bold text-slate-400">호출 대상:</span>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl surface-elevated text-xs font-semibold cursor-pointer select-none">
+              <input type="checkbox" id="chk-gemini" checked class="accent-sky-400 w-3.5 h-3.5" />
+              <span class="text-sky-400">Gemini</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl surface-elevated text-xs font-semibold cursor-pointer select-none">
+              <input type="checkbox" id="chk-claude" checked class="accent-orange-400 w-3.5 h-3.5" />
+              <span class="text-orange-400">Claude</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl surface-elevated text-xs font-semibold cursor-pointer select-none">
+              <input type="checkbox" id="chk-chatgpt" checked class="accent-emerald-400 w-3.5 h-3.5" />
+              <span class="text-emerald-400">ChatGPT</span>
+            </label>
+          </div>
+
+          <button onclick="requestNotiPermission()" class="px-2.5 py-1.5 rounded-xl surface-elevated hover:opacity-90 text-[11px] font-bold text-slate-300 flex items-center gap-1 transition">
+            <span>🔔</span>
+            <span>완료 푸시 알림 켜기</span>
+          </button>
+        </div>
+
+        <!-- 입력창 & 전송 버튼 -->
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <textarea
+            id="prompt-input"
+            rows="2"
+            placeholder="에이전트들에게 지시할 작업을 입력하세요... (예: 로그인 API 성능 개선 방안 정리해줘)"
+            class="flex-1 surface-elevated rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400/70 resize-none"
+          ></textarea>
+          <button
+            id="btn-dispatch"
+            onclick="dispatchStandup()"
+            class="sm:w-36 min-h-[46px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-emerald-500 hover:opacity-95 active:scale-[0.99] text-slate-950 font-extrabold text-sm shadow-lg transition flex items-center justify-center gap-1.5 shrink-0"
+          >
+            <span>🚀</span>
+            <span>작업 지시</span>
+          </button>
+        </div>
+      </section>
+
+    </section>
+
+    <!-- *********************************************************************
+         [뷰 2] 화면 공유 & 결과물 창 (분리된 결과 비교 + 세션 리캡)
+    ********************************************************************** -->
+    <section id="view-results" class="hidden flex-col gap-4">
+
+      <!-- 스탠드업 리캡 요약 바 -->
+      <div class="surface-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-extrabold text-emerald-400">📋 STANDUP RECAP</span>
+            <span id="recap-stats" class="text-[11px] text-slate-400 font-mono">완료 0건 · 총 0 tok</span>
+          </div>
+          <p id="recap-prompt" class="text-xs sm:text-sm font-semibold mt-1 truncate">아직 지시된 작업이 없습니다.</p>
+        </div>
+        <button onclick="switchView('call')" class="px-3.5 py-2 rounded-xl surface-elevated hover:opacity-90 text-xs font-bold text-sky-400 shrink-0 transition">
+          ← 스탠드업 콜로 돌아가기
+        </button>
+      </div>
+
+      <!-- 모바일 친화적 결과 필터 (특정 AI만 크게 보기 또는 전체 보기) -->
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <button onclick="filterResultTab('all')" id="rfilter-all" class="px-3 py-1.5 rounded-xl bg-sky-500 text-slate-950 text-xs font-extrabold shrink-0">전체 비교</button>
+        <button onclick="filterResultTab('gemini')" id="rfilter-gemini" class="px-3 py-1.5 rounded-xl surface-card text-sky-400 text-xs font-bold shrink-0">💎 Gemini</button>
+        <button onclick="filterResultTab('claude')" id="rfilter-claude" class="px-3 py-1.5 rounded-xl surface-card text-orange-400 text-xs font-bold shrink-0">📙 Claude</button>
+        <button onclick="filterResultTab('chatgpt')" id="rfilter-chatgpt" class="px-3 py-1.5 rounded-xl surface-card text-emerald-400 text-xs font-bold shrink-0">⚡ ChatGPT</button>
+      </div>
+
+      <!-- 결과물 카드 그리드 -->
+      <div id="results-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Gemini 결과 카드 -->
+        <div id="card-res-gemini" class="surface-card rounded-2xl p-4 flex flex-col min-h-[20rem] max-h-[32rem] border-t-4 border-t-sky-400">
+          <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-700/40">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-extrabold text-sky-400">💎 Gemini</span>
+              <span id="res-meta-gemini" class="text-[11px] text-slate-400">대기 중</span>
+            </div>
+            <button onclick="copyResult('gemini')" class="px-2.5 py-1 rounded-lg surface-elevated text-[11px] font-bold hover:opacity-80 transition">복사</button>
+          </div>
+          <div id="output-gemini" class="flex-1 overflow-y-auto text-xs sm:text-sm whitespace-pre-wrap leading-relaxed pr-1 text-slate-300">스탠드업 콜에서 프롬프트를 전송하면 이곳에 Gemini의 화면 공유 결과물이 표시됩니다.</div>
+        </div>
+
+        <!-- Claude 결과 카드 -->
+        <div id="card-res-claude" class="surface-card rounded-2xl p-4 flex flex-col min-h-[20rem] max-h-[32rem] border-t-4 border-t-orange-400">
+          <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-700/40">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-extrabold text-orange-400">📙 Claude</span>
+              <span id="res-meta-claude" class="text-[11px] text-slate-400">대기 중</span>
+            </div>
+            <button onclick="copyResult('claude')" class="px-2.5 py-1 rounded-lg surface-elevated text-[11px] font-bold hover:opacity-80 transition">복사</button>
+          </div>
+          <div id="output-claude" class="flex-1 overflow-y-auto text-xs sm:text-sm whitespace-pre-wrap leading-relaxed pr-1 text-slate-300">스탠드업 콜에서 프롬프트를 전송하면 이곳에 Claude의 화면 공유 결과물이 표시됩니다.</div>
+        </div>
+
+        <!-- ChatGPT 결과 카드 -->
+        <div id="card-res-chatgpt" class="surface-card rounded-2xl p-4 flex flex-col min-h-[20rem] max-h-[32rem] border-t-4 border-t-emerald-400">
+          <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-700/40">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-extrabold text-emerald-400">⚡ ChatGPT</span>
+              <span id="res-meta-chatgpt" class="text-[11px] text-slate-400">대기 중</span>
+            </div>
+            <button onclick="copyResult('chatgpt')" class="px-2.5 py-1 rounded-lg surface-elevated text-[11px] font-bold hover:opacity-80 transition">복사</button>
+          </div>
+          <div id="output-chatgpt" class="flex-1 overflow-y-auto text-xs sm:text-sm whitespace-pre-wrap leading-relaxed pr-1 text-slate-300">스탠드업 콜에서 프롬프트를 전송하면 이곳에 ChatGPT의 화면 공유 결과물이 표시됩니다.</div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- =======================================================================
+       모바일 전용 하단 고정 네비게이션 바 (앱처럼 한 손 조작)
+  ======================================================================== -->
+  <nav class="sm:hidden fixed bottom-0 inset-x-0 z-30 surface-card border-x-0 border-b-0 px-3 pt-2 safe-bottom">
+    <div class="grid grid-cols-2 gap-2">
+      <button id="mobile-tab-call" onclick="switchView('call')" class="py-2.5 rounded-xl bg-sky-500 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow">
+        <span>📹</span>
+        <span>스탠드업 콜</span>
+        <span id="mbadge-working" class="hidden px-1.5 py-0.5 rounded-full bg-slate-950 text-amber-300 text-[10px]">0</span>
+      </button>
+      <button id="mobile-tab-results" onclick="switchView('results')" class="py-2.5 rounded-xl surface-elevated text-slate-400 font-bold text-xs flex items-center justify-center gap-1.5">
+        <span>🖥️</span>
+        <span>결과물 창</span>
+        <span id="mbadge-done" class="hidden px-1.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-extrabold">0</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- =======================================================================
+       모달 1: AI 모델별 API 키 연동 설정
+  ======================================================================== -->
+  <div id="modal-api" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="surface-card rounded-2xl w-full max-w-md p-5 flex flex-col gap-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-extrabold">🔑 AI 모델 API 키 연동</h2>
+          <p class="text-xs text-slate-400 mt-0.5">키는 내 기기(브라우저/VS Code)에만 로컬 저장됩니다.</p>
+        </div>
+        <button onclick="closeModal('modal-api')" class="w-8 h-8 rounded-lg surface-elevated text-sm font-bold">✕</button>
+      </div>
+
+      <div class="flex flex-col gap-3">
+        <div>
+          <label class="block text-xs font-bold text-sky-400 mb-1">💎 Gemini API Key (gemini-2.5-flash)</label>
+          <input type="password" id="key-gemini" oninput="saveApiKey('gemini', this.value)" placeholder="AIzaSy... (비워두면 데모 모드)" class="w-full surface-elevated rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-sky-400" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-orange-400 mb-1">📙 Claude API Key (claude-3-5-sonnet)</label>
+          <input type="password" id="key-claude" oninput="saveApiKey('claude', this.value)" placeholder="sk-ant-... (비워두면 데모 모드)" class="w-full surface-elevated rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-orange-400" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-emerald-400 mb-1">⚡ ChatGPT API Key (gpt-4o-mini)</label>
+          <input type="password" id="key-chatgpt" oninput="saveApiKey('chatgpt', this.value)" placeholder="sk-proj-... (비워두면 데모 모드)" class="w-full surface-elevated rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+        </div>
+      </div>
+
+      <button onclick="closeModal('modal-api')" class="w-full py-2.5 rounded-xl bg-sky-500 text-slate-950 font-extrabold text-xs shadow">
+        저장하고 닫기
+      </button>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       모달 2: VS Code & 모바일 실행 가이드
+  ======================================================================== -->
+  <div id="modal-guide" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="surface-card rounded-2xl w-full max-w-lg p-5 flex flex-col gap-4 shadow-2xl max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-extrabold">💻 VS Code &amp; 📱 모바일 사용 방법</h2>
+          <p class="text-xs text-slate-400 mt-0.5">단일 HTML 파일 하나로 어디서든 바로 띄울 수 있습니다.</p>
+        </div>
+        <button onclick="closeModal('modal-guide')" class="w-8 h-8 rounded-lg surface-elevated text-sm font-bold">✕</button>
+      </div>
+
+      <div class="flex flex-col gap-3 text-xs leading-relaxed">
+        <!-- VS Code 방법 -->
+        <div class="surface-elevated rounded-xl p-3.5">
+          <h3 class="font-extrabold text-sky-400 mb-1.5">1. VS Code 옆 화면(패널)에 띄워두고 쓰기</h3>
+          <ol class="list-decimal list-inside space-y-1 text-slate-300">
+            <li>이 코드를 <code>index.html</code>로 프로젝트 폴더에 저장합니다.</li>
+            <li>VS Code 확장 마켓에서 <strong>Live Preview</strong>(Microsoft 공식)를 설치합니다.</li>
+            <li><code>index.html</code> 우클릭 → <strong>Show Preview</strong>를 누르면 VS Code 우측 분할 창에 스탠드업 콜이 실시간으로 고정됩니다!</li>
+            <li>코딩하다가 프롬프트만 던져두고, 완료 알림이 울릴 때만 결과물 창을 확인하세요.</li>
+          </ol>
+        </div>
+
+        <!-- 모바일 방법 -->
+        <div class="surface-elevated rounded-xl p-3.5">
+          <h3 class="font-extrabold text-emerald-400 mb-1.5">2. 스마트폰(아이폰/안드로이드)에서 앱처럼 쓰기</h3>
+          <ol class="list-decimal list-inside space-y-1 text-slate-300">
+            <li>PC와 같은 Wi-Fi에서 터미널에 아래 명령어를 입력해 로컬 서버를 엽니다:</li>
+          </ol>
+          <div class="mt-2 flex items-center gap-2 bg-black/40 rounded-lg p-2 font-mono text-[11px] text-emerald-300">
+            <span id="cmd-snippet" class="flex-1 truncate">npx serve . -p 3000</span>
+            <button onclick="copySnippet()" class="px-2 py-1 rounded bg-slate-700 text-white text-[10px] font-sans font-bold">복사</button>
+          </div>
+          <p class="mt-2 text-slate-400">
+            스마트폰 브라우저로 <code>http://내PC아이피:3000</code>에 접속한 뒤 <strong>[홈 화면에 추가]</strong>를 누르면 모바일 전용 앱처럼 실행됩니다.
+          </p>
+        </div>
+      </div>
+
+      <button onclick="closeModal('modal-guide')" class="w-full py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs">
+        확인
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // VS Code Webview 환경 감지 (안전 래퍼)
+    const vscodeApi = (typeof acquireVsCodeApi === 'function') ? acquireVsCodeApi() : null;
+
+    const AGENT_META = {
+      gemini: { name: 'Gemini', idleMsg: '☕ 커피 마시며 호출 대기 중...', steps: ['프롬프트 의도 파악 중...', '핵심 구조 설계 중...', '답변 다듬는 중...'] },
+      claude: { name: 'Claude', idleMsg: '📖 문서 읽으며 작업 대기 중...', steps: ['문맥과 제약조건 분석 중...', '논리적 초안 작성 중...', '코드/문장 최종 검토 중...'] },
+      chatgpt: { name: 'ChatGPT', idleMsg: '🎧 헤드셋 쓰고 호출 대기 중...', steps: ['요구사항 요약 중...', '실전 솔루션 생성 중...', '출력 포맷 정리 중...'] }
+    };
+
+    const appState = {
+      view: 'call',
+      voiceEnabled: true,
+      workingCount: 0,
+      finishedOrder: [],
+      totalTokens: 0,
+      timers: { gemini: null, claude: null, chatgpt: null },
+      thoughtTimers: { gemini: null, claude: null, chatgpt: null },
+      startTimes: { gemini: 0, claude: 0, chatgpt: 0 }
+    };
+
+    // 초기화: 저장된 API 키 & 테마 복원
+    window.addEventListener('DOMContentLoaded', () => {
+      ['gemini', 'claude', 'chatgpt'].forEach(p => {
+        const saved = localStorage.getItem('standup_key_' + p) || '';
+        const el = document.getElementById('key-' + p);
+        if (el) el.value = saved;
+        updateModeBadge(p, saved);
+      });
+
+      if (localStorage.getItem('standup_theme') === 'light') {
+        document.body.classList.add('theme-light');
+        document.getElementById('theme-icon').textContent = '☀️';
+      }
+    });
+
+    // API 키 저장
+    function saveApiKey(provider, val) {
+      const key = val.trim();
+      localStorage.setItem('standup_key_' + provider, key);
+      updateModeBadge(provider, key);
+    }
+
+    function updateModeBadge(provider, key) {
+      const el = document.getElementById('mode-' + provider);
+      if (!el) return;
+      if (key) {
+        el.textContent = 'API';
+        el.className = 'text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold shrink-0';
+      } else {
+        el.textContent = 'Demo';
+        el.className = 'text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0';
+      }
+    }
+
+    // 모달 제어
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // 테마 전환
+    function toggleTheme() {
+      const isLight = document.body.classList.toggle('theme-light');
+      document.getElementById('theme-icon').textContent = isLight ? '☀️' : '🌙';
+      localStorage.setItem('standup_theme', isLight ? 'light' : 'dark');
+    }
+
+    // 음성 보고(TTS) 토글
+    function toggleVoice() {
+      appState.voiceEnabled = !appState.voiceEnabled;
+      document.getElementById('voice-icon').textContent = appState.voiceEnabled ? '🗣️' : '🔇';
+      document.getElementById('voice-text').textContent = appState.voiceEnabled ? '음성 보고' : '음소거';
+      showToast(appState.voiceEnabled ? '🗣️ 에이전트 완료 음성 보고가 켜졌습니다.' : '🔇 음성 보고가 꺼졌습니다.', 'info');
+    }
+
+    // 에이전트 음성 브리핑 (Web Speech API)
+    function speakBriefing(text) {
+      if (!appState.voiceEnabled || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'ko-KR';
+        utter.rate = 1.1;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        // 음성 합성 미지원 환경 무시
+      }
+    }
+
+    // 완료 알림음 (Web Audio API)
+    function playChime(type = 'done') {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        const now = ctx.currentTime;
+
+        if (type === 'start') {
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.08);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.22);
+        } else {
+          osc.frequency.setValueAtTime(587.33, now);
+          osc.frequency.setValueAtTime(880.00, now + 0.1);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+          osc.start(now);
+          osc.stop(now + 0.4);
+        }
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+      } catch (e) {
+        // 오디오 제한 시 무시
+      }
+    }
+
+    // 뷰 전환 (스탠드업 콜 <-> 결과물 창)
+    function switchView(target) {
+      appState.view = target;
+      const callEl = document.getElementById('view-call');
+      const resEl = document.getElementById('view-results');
+
+      const dCall = document.getElementById('desktop-tab-call');
+      const dRes = document.getElementById('desktop-tab-results');
+      const mCall = document.getElementById('mobile-tab-call');
+      const mRes = document.getElementById('mobile-tab-results');
+
+      if (target === 'call') {
+        callEl.classList.remove('hidden');
+        callEl.classList.add('flex');
+        resEl.classList.add('hidden');
+        resEl.classList.remove('flex');
+
+        dCall.className = 'px-4 py-2 rounded-xl bg-sky-500 text-slate-950 font-extrabold text-xs flex items-center gap-2 transition';
+        dRes.className = 'px-4 py-2 rounded-xl text-slate-400 hover:text-slate-200 font-bold text-xs flex items-center gap-2 transition';
+        mCall.className = 'py-2.5 rounded-xl bg-sky-500 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow';
+        mRes.className = 'py-2.5 rounded-xl surface-elevated text-slate-400 font-bold text-xs flex items-center justify-center gap-1.5';
+      } else {
+        resEl.classList.remove('hidden');
+        resEl.classList.add('flex');
+        callEl.classList.add('hidden');
+        callEl.classList.remove('flex');
+
+        dRes.className = 'px-4 py-2 rounded-xl bg-emerald-400 text-slate-950 font-extrabold text-xs flex items-center gap-2 transition';
+        dCall.className = 'px-4 py-2 rounded-xl text-slate-400 hover:text-slate-200 font-bold text-xs flex items-center gap-2 transition';
+        mRes.className = 'py-2.5 rounded-xl bg-emerald-400 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow';
+        mCall.className = 'py-2.5 rounded-xl surface-elevated text-slate-400 font-bold text-xs flex items-center justify-center gap-1.5';
+      }
+    }
+
+    // 결과물 창 내 필터 (전체 비교 vs 특정 에이전트 확대 보기)
+    function filterResultTab(target) {
+      const grid = document.getElementById('results-grid');
+      ['all', 'gemini', 'claude', 'chatgpt'].forEach(key => {
+        const btn = document.getElementById('rfilter-' + key);
+        if (key === target) {
+          btn.className = 'px-3 py-1.5 rounded-xl bg-sky-500 text-slate-950 text-xs font-extrabold shrink-0';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-xl surface-card text-slate-300 text-xs font-bold shrink-0';
+        }
+      });
+
+      if (target === 'all') {
+        grid.className = 'grid grid-cols-1 lg:grid-cols-3 gap-4';
+        ['gemini', 'claude', 'chatgpt'].forEach(p => document.getElementById('card-res-' + p).classList.remove('hidden'));
+      } else {
+        grid.className = 'grid grid-cols-1 gap-4';
+        ['gemini', 'claude', 'chatgpt'].forEach(p => {
+          document.getElementById('card-res-' + p).classList.toggle('hidden', p !== target);
+        });
+      }
+    }
+
+    // 화상 타일 클릭 시 해당 에이전트 결과물로 바로 점프
+    function inspectAgent(provider) {
+      switchView('results');
+      filterResultTab(provider);
+    }
+
+    // 브라우저 푸시 알림 권한 요청
+    function requestNotiPermission() {
+      if (!('Notification' in window)) {
+        showToast('이 환경에서는 브라우저 시스템 알림을 지원하지 않습니다. 인앱 알림으로 알려드릴게요.', 'info');
+        return;
+      }
+      Notification.requestPermission().then(perm => {
+        if (perm === 'granted') {
+          showToast('🔔 시스템 푸시 알림이 활성화되었습니다!', 'success');
+          new Notification('Agent Standup', { body: '에이전트 작업이 완료되면 즉시 호출해드릴게요.' });
+        } else {
+          showToast('알림 권한이 차단되어 있습니다. 브라우저 설정에서 허용해주세요.', 'info');
+        }
+      });
+    }
+
+    // 인앱 토스트 알림
+    function showToast(msg, type = 'info') {
+      const wrap = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const style = type === 'success'
+        ? 'bg-slate-900/95 border-emerald-400 text-emerald-200'
+        : 'bg-slate-900/95 border-sky-400 text-slate-100';
+
+      el.className = `pointer-events-auto cursor-pointer border ${style} rounded-xl px-3.5 py-2.5 text-xs font-bold shadow-2xl transition-all duration-300`;
+      el.textContent = msg;
+      el.onclick = () => {
+        if (type === 'success') switchView('results');
+        el.remove();
+      };
+      wrap.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 4500);
+    }
+
+    // 에이전트 화상 타일 상태 업데이트
+    function setTileState(provider, mode, rank = null, elapsed = '') {
+      const tile = document.getElementById('tile-' + provider);
+      const status = document.getElementById('status-' + provider);
+      const bubble = document.getElementById('bubble-' + provider);
+      const rankEl = document.getElementById('rank-' + provider);
+      const metaEl = document.getElementById('res-meta-' + provider);
+
+      tile.classList.remove('state-idle', 'state-working', 'state-speaking', 'tile-working', 'tile-done', 'tile-spotlight');
+      clearInterval(appState.thoughtTimers[provider]);
+
+      if (mode === 'idle') {
+        tile.classList.add('state-idle');
+        status.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-800/90 text-slate-300 border border-slate-700/70';
+        status.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>대기 중';
+        bubble.textContent = AGENT_META[provider].idleMsg;
+        rankEl.classList.add('hidden');
+      } else if (mode === 'working') {
+        tile.classList.add('state-working', 'tile-working');
+        status.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        status.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>작업 중';
+        rankEl.classList.add('hidden');
+        if (metaEl) metaEl.textContent = '작업 진행 중...';
+
+        // 실시간 생각 말풍선 순환
+        let idx = 0;
+        const steps = AGENT_META[provider].steps;
+        bubble.textContent = '💭 ' + steps[0];
+        appState.thoughtTimers[provider] = setInterval(() => {
+          idx = (idx + 1) % steps.length;
+          bubble.textContent = '💭 ' + steps[idx];
+        }, 1200);
+      } else if (mode === 'done') {
+        tile.classList.add('state-speaking', 'tile-done');
+        status.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        status.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>완료 · 보고 중';
+        bubble.textContent = '✅ 작업 완료! 클릭해서 결과물을 확인하세요.';
+
+        if (rank) {
+          const medals = { 1: '🥇 1위', 2: '🥈 2위', 3: '🥉 3위' };
+          rankEl.textContent = medals[rank] || `${rank}위`;
+          rankEl.classList.remove('hidden');
+        }
+        if (metaEl) metaEl.textContent = `완료 (${rank}위 · ${elapsed})`;
+
+        // 3.5초 후 입 움직임만 멈추고 완료 상태 유지
+        setTimeout(() => {
+          tile.classList.remove('state-speaking');
+        }, 3500);
+      }
+    }
+
+    // 상단 상태 & 탭 배지 동기화
+    function syncBadges() {
+      const headerStatus = document.getElementById('header-status');
+      const dWork = document.getElementById('badge-tab-working');
+      const mWork = document.getElementById('mbadge-working');
+      const dDone = document.getElementById('badge-tab-done');
+      const mDone = document.getElementById('mbadge-done');
+
+      if (appState.workingCount > 0) {
+        headerStatus.textContent = `⚡ ${appState.workingCount}명의 에이전트가 스탠드업 작업을 진행 중입니다...`;
+        dWork.textContent = appState.workingCount;
+        mWork.textContent = appState.workingCount;
+        dWork.classList.remove('hidden');
+        mWork.classList.remove('hidden');
+      } else {
+        dWork.classList.add('hidden');
+        mWork.classList.add('hidden');
+        if (appState.finishedOrder.length > 0) {
+          const winner = AGENT_META[appState.finishedOrder[0]].name;
+          headerStatus.textContent = `✅ 스탠드업 완료! (${winner} 1위 완료 · 결과물 창에서 확인)`;
+        } else {
+          headerStatus.textContent = '에이전트 대기 중 · 프롬프트를 보내 스탠드업을 시작하세요';
+        }
+      }
+
+      if (appState.finishedOrder.length > 0) {
+        dDone.textContent = appState.finishedOrder.length;
+        mDone.textContent = appState.finishedOrder.length;
+        dDone.classList.remove('hidden');
+        mDone.classList.remove('hidden');
+      } else {
+        dDone.classList.add('hidden');
+        mDone.classList.add('hidden');
+      }
+
+      document.getElementById('recap-stats').textContent = `완료 ${appState.finishedOrder.length}건 · 총 ${appState.totalTokens} tok`;
+    }
+
+    // 타이머 제어
+    function startTimer(provider) {
+      clearInterval(appState.timers[provider]);
+      appState.startTimes[provider] = performance.now();
+      appState.timers[provider] = setInterval(() => {
+        const sec = ((performance.now() - appState.startTimes[provider]) / 1000).toFixed(1);
+        document.getElementById('timer-' + provider).textContent = sec + 's';
+      }, 100);
+    }
+
+    function stopTimer(provider) {
+      clearInterval(appState.timers[provider]);
+      const sec = ((performance.now() - appState.startTimes[provider]) / 1000).toFixed(1) + 's';
+      document.getElementById('timer-' + provider).textContent = sec;
+      return sec;
+    }
+
+    // AI 호출 (실제 API 또는 무료 데모 시뮬레이션)
+    async function callProvider(provider, prompt) {
+      const key = (localStorage.getItem('standup_key_' + provider) || '').trim();
+
+      if (!key) {
+        const waitMs = {
+          gemini: 1800 + Math.random() * 1400,
+          claude: 2400 + Math.random() * 1500,
+          chatgpt: 2000 + Math.random() * 1500
+        }[provider];
+        await new Promise(r => setTimeout(r, waitMs));
+
+        const demoReplies = {
+          gemini: `[Gemini 스탠드업 보고]\n요청: "${prompt}"\n\n1. 핵심 요약: 요구사항을 가장 빠르게 구조화하여 실행 플랜을 도출했습니다.\n2. 추천 아키텍처: 모듈화된 컴포넌트 설계 + 비동기 상태 관리 적용\n3. 다음 액션: 테스트 케이스 검증 후 즉시 배포 가능\n\n💡 상단 [AI 연동] 버튼에 Gemini API 키를 넣으면 실제 모델이 응답합니다.`,
+          claude: `[Claude 스탠드업 보고]\n요청: "${prompt}"\n\n• 맥락 분석: 예외 케이스와 유지보수성을 중심으로 구조를 검토했습니다.\n• 상세 제안: 명확한 인터페이스 분리와 오류 복구 로직을 우선 설계하는 것을 권장합니다.\n• 리스크 체크: 보안 및 경계 조건 점검 완료\n\n💡 상단 [AI 연동] 버튼에 Claude API 키를 넣으면 실제 모델이 응답합니다.`,
+          chatgpt: `[ChatGPT 스탠드업 보고]\n요청: "${prompt}"\n\n✅ 바로 적용 가능한 실전 체크리스트\n- 핵심 기능 우선 구현(MVP)으로 빠른 피드백 확보\n- 반복 작업 자동화 스크립트 구성\n- 모바일/VS Code 양쪽 환경 호환성 확인 완료\n\n💡 상단 [AI 연동] 버튼에 OpenAI API 키를 넣으면 실제 모델이 응답합니다.`
+        };
+        return demoReplies[provider];
+      }
+
+      if (provider === 'gemini') {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || 'Gemini API 오류');
+        return data.candidates?.[0]?.content?.parts?.[0]?.text || '응답이 비어 있습니다.';
+      }
+
+      if (provider === 'claude') {
+        const res = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': key,
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true'
+          },
+          body: JSON.stringify({
+            model: 'claude-3-5-sonnet-latest',
+            max_tokens: 1024,
+            messages: [{ role: 'user', content: prompt }]
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || 'Claude API 오류');
+        return data.content?.[0]?.text || '응답이 비어 있습니다.';
+      }
+
+      if (provider === 'chatgpt') {
+        const res = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${key}`
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o-mini',
+            messages: [{ role: 'user', content: prompt }]
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || 'ChatGPT API 오류');
+        return data.choices?.[0]?.message?.content || '응답이 비어 있습니다.';
+      }
+    }
+
+    // 스탠드업 작업 지시 실행
+    async function dispatchStandup() {
+      const input = document.getElementById('prompt-input');
+      const prompt = input.value.trim();
+      if (!prompt) {
+        showToast('지시할 프롬프트를 입력해주세요.', 'info');
+        input.focus();
+        return;
+      }
+
+      const selected = ['gemini', 'claude', 'chatgpt'].filter(p => document.getElementById('chk-' + p).checked);
+      if (selected.length === 0) {
+        showToast('호출할 에이전트를 최소 1명 선택해주세요.', 'info');
+        return;
+      }
+
+      const btn = document.getElementById('btn-dispatch');
+      btn.disabled = true;
+      btn.classList.add('opacity-60');
+
+      appState.finishedOrder = [];
+      appState.totalTokens = 0;
+      appState.workingCount = selected.length;
+      document.getElementById('recap-prompt').textContent = `"${prompt}"`;
+      playChime('start');
+      syncBadges();
+
+      ['gemini', 'claude', 'chatgpt'].forEach(p => {
+        if (!selected.includes(p)) {
+          setTileState(p, 'idle');
+          document.getElementById('timer-' + p).textContent = '0.0s';
+        }
+      });
+
+      const jobs = selected.map(async (provider) => {
+        const outEl = document.getElementById('output-' + provider);
+        outEl.textContent = `${AGENT_META[provider].name} 에이전트가 작업을 진행 중입니다...`;
+        setTileState(provider, 'working');
+        startTimer(provider);
+
+        try {
+          const text = await callProvider(provider, prompt);
+          const elapsed = stopTimer(provider);
+          const estTokens = Math.max(40, Math.round(text.length * 0.75));
+          appState.totalTokens += estTokens;
+          appState.workingCount--;
+          appState.finishedOrder.push(provider);
+          const rank = appState.finishedOrder.length;
+
+          // 토큰 게이지 업데이트
+          document.getElementById('tokens-' + provider).textContent = `${estTokens} tok`;
+          document.getElementById('gauge-' + provider).style.width = Math.min(100, Math.round((estTokens / 600) * 100)) + '%';
+
+          outEl.textContent = text;
+          setTileState(provider, 'done', rank, elapsed);
+          playChime('done');
+          syncBadges();
+
+          const doneMsg = `${AGENT_META[provider].name} 작업 완료 (${rank}위 · ${elapsed})`;
+          showToast(`🎉 ${doneMsg} — 탭하여 결과 보기`, 'success');
+
+          // 1위 완료 또는 모든 작업 완료 시 음성 보고
+          if (rank === 1) {
+            speakBriefing(`${AGENT_META[provider].name} 에이전트가 가장 먼저 작업을 완료했습니다.`);
+          }
+
+          // 브라우저 시스템 푸시 알림
+          if ('Notification' in window && Notification.permission === 'granted') {
+            const n = new Notification(doneMsg, { body: text.slice(0, 75) + '...' });
+            n.onclick = () => {
+              window.focus();
+              inspectAgent(provider);
+            };
+          }
+
+          // VS Code 웹뷰 환경일 경우 호스트로 알림 전송
+          if (vscodeApi) {
+            vscodeApi.postMessage({ type: 'agent-done', provider, rank, elapsed });
+          }
+        } catch (err) {
+          const elapsed = stopTimer(provider);
+          appState.workingCount--;
+          outEl.textContent = `❌ 오류 발생 (${elapsed}): ${err.message}`;
+          setTileState(provider, 'idle');
+          syncBadges();
+          showToast(`${AGENT_META[provider].name} 오류: ${err.message}`, 'info');
+        }
+      });
+
+      await Promise.allSettled(jobs);
+      btn.disabled = false;
+      btn.classList.remove('opacity-60');
+    }
+
+    // 결과물 복사 (iFrame 및 모바일 호환 execCommand)
+    function copyResult(provider) {
+      const text = document.getElementById('output-' + provider).textContent;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast(`📋 ${AGENT_META[provider].name} 결과물이 복사되었습니다.`, 'success');
+    }
+
+    // 가이드 명령어 복사
+    function copySnippet() {
+      const text = document.getElementById('cmd-snippet').textContent;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('📋 실행 명령어가 복사되었습니다.', 'success');
+    }
+
+    // Ctrl+Enter / Cmd+Enter 빠른 전송
+    document.getElementById('prompt-input').addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        dispatchStandup();
+      }
+    });
+  </script>
+</body>
+</html>
+```

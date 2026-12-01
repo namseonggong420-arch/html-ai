@@ -1,0 +1,1912 @@
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>공부 주가 트래커 - 중1 기준 지수</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pretendard & Inter Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            bullRed: '#dc2626',
+            bearBlue: '#2563eb',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Financial tabular alignment for all numeric values */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Custom range slider for focus percentage */
+    input[type="range"].focus-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].focus-slider::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #e2e8f0;
+    }
+    input[type="range"].focus-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #0f172a;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.35);
+      margin-top: -6px;
+      transition: transform 0.1s ease, background-color 0.1s ease;
+    }
+    input[type="range"].focus-slider::-webkit-slider-thumb:hover {
+      background: #dc2626;
+      transform: scale(1.08);
+    }
+    input[type="range"].focus-slider::-moz-range-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #e2e8f0;
+    }
+    input[type="range"].focus-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #0f172a;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.35);
+    }
+
+    /* Subtle custom scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f8fafc;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-[#f8fafc] text-[#0f172a] antialiased selection:bg-[#0f172a] selection:text-white">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#e2e8f0]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Geometric Trend Mark -->
+        <div class="w-9 h-9 rounded-xl bg-[#0f172a] text-white flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+            <polyline points="16 7 22 7 22 13"></polyline>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-[#0f172a] truncate">공부 주가 트래커</h1>
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700 border border-[#e2e8f0] tabular-nums">
+              중1 기준 일일 평균: 2시간 0분 (초과 시 상승 / 미달 시 하락)
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 truncate mt-0.5">일일 2시간 기준 시간 등락 및 고집중 가중 상승 지수</p>
+        </div>
+      </div>
+
+      <!-- Clear All Control (Two-step inline confirmation without window.confirm) -->
+      <div class="flex items-center gap-2 shrink-0">
+        <div id="resetDefaultGroup">
+          <button
+            id="btnResetPrompt"
+            type="button"
+            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white text-slate-600 border border-[#e2e8f0] hover:text-[#dc2626] hover:border-red-200 hover:bg-red-50/50 transition cursor-pointer"
+          >
+            전체 초기화
+          </button>
+        </div>
+
+        <div id="resetConfirmGroup" class="hidden items-center gap-1.5 bg-red-50 border border-red-200 px-3 py-1.5 rounded-xl">
+          <span class="text-xs font-semibold text-[#dc2626] hidden sm:inline">전체 기록을 삭제하시겠습니까?</span>
+          <button
+            id="btnResetConfirm"
+            type="button"
+            class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#dc2626] text-white hover:bg-red-700 transition cursor-pointer"
+          >
+            확인
+          </button>
+          <button
+            id="btnResetCancel"
+            type="button"
+            class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white text-slate-600 border border-[#e2e8f0] hover:bg-slate-50 transition cursor-pointer"
+          >
+            취소
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Subtle Floating Status Toast -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 pointer-events-none flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0"></div>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 4 Summary KPI Cards -->
+    <section aria-label="핵심 지수 요약" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <!-- Card 1: Current Study Stock Price -->
+      <article class="bg-white rounded-2xl border border-[#e2e8f0] p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold tracking-wide text-slate-500">현재 공부 주가</span>
+          <span id="kpiPriceBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 tabular-nums">
+            기준가
+          </span>
+        </div>
+        <div class="mt-3">
+          <div id="kpiCurrentPrice" class="text-2xl font-bold tracking-tight text-[#0f172a] tabular-nums">
+            10,000원
+          </div>
+          <p id="kpiPriceChange" class="mt-1.5 text-xs font-medium text-slate-500 tabular-nums">
+            입력된 기록 없음 · 기준가 10,000원
+          </p>
+        </div>
+      </article>
+
+      <!-- Card 2: Weekly Study Time Average (Actual entered dates within recent 7 days) -->
+      <article class="bg-white rounded-2xl border border-[#e2e8f0] p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold tracking-wide text-slate-500">일주일 공부 시간 평균</span>
+          <span id="kpiWeeklyBadge" class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 tabular-nums">
+            0일 · 0건
+          </span>
+        </div>
+        <div class="mt-3">
+          <div id="kpiWeeklyAvg" class="text-2xl font-bold tracking-tight text-[#0f172a] tabular-nums">
+            -
+          </div>
+          <p id="kpiWeeklySubtext" class="mt-1.5 text-xs text-slate-500 tabular-nums">
+            최근 7일 내 입력된 기록 없음
+          </p>
+        </div>
+      </article>
+
+      <!-- Card 3: Monthly Study Time Average (Actual entered dates within recent 30 days) -->
+      <article class="bg-white rounded-2xl border border-[#e2e8f0] p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold tracking-wide text-slate-500">달 공부 시간 평균</span>
+          <span id="kpiMonthlyBadge" class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 tabular-nums">
+            0일 · 0건
+          </span>
+        </div>
+        <div class="mt-3">
+          <div id="kpiMonthlyAvg" class="text-2xl font-bold tracking-tight text-[#0f172a] tabular-nums">
+            -
+          </div>
+          <p id="kpiMonthlySubtext" class="mt-1.5 text-xs text-slate-500 tabular-nums">
+            최근 30일 내 입력된 기록 없음
+          </p>
+        </div>
+      </article>
+
+      <!-- Card 4: Cumulative Pure Focused Time & Focus Boost -->
+      <article class="bg-white rounded-2xl border border-[#e2e8f0] p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold tracking-wide text-slate-500">누적 순수 집중 시간</span>
+          <span id="kpiWeightedFocusBadge" class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 tabular-nums">
+            집중도 -
+          </span>
+        </div>
+        <div class="mt-3">
+          <div id="kpiTotalFocused" class="text-2xl font-bold tracking-tight text-[#0f172a] tabular-nums">
+            0시간 0분
+          </div>
+          <p id="kpiFocusedSubtext" class="mt-1.5 text-xs text-slate-500 tabular-nums">
+            누적 집중 상승력 +0원 · 총 0건
+          </p>
+        </div>
+      </article>
+    </section>
+
+    <!-- Main Interactive Chart & Multi-Session Input Form -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left / Top: Interactive Stock Chart (8 columns) -->
+      <div class="lg:col-span-8 bg-white rounded-2xl border border-[#e2e8f0] p-5 sm:p-6">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          <div>
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <h2 class="text-base sm:text-lg font-bold text-[#0f172a]">공부 주가 차트</h2>
+              <span id="chartPointCountBadge" class="px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-600 tabular-nums">
+                0개 데이터
+              </span>
+            </div>
+            <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 tabular-nums">
+              <span>기준가 <strong class="font-semibold text-slate-700">10,000원</strong></span>
+              <span>중1 일일 기준 <strong class="font-semibold text-slate-700">2시간 0분</strong></span>
+              <span>최고 주가 <strong id="statHighPrice" class="font-semibold text-[#dc2626]">10,000원</strong></span>
+              <span>최저 주가 <strong id="statLowPrice" class="font-semibold text-[#2563eb]">10,000원</strong></span>
+            </div>
+          </div>
+
+          <!-- View Mode Toggle & Period Filter Tabs -->
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- View Mode Toggle: 회차별 추이 vs 일별 합산 -->
+            <div role="tablist" aria-label="차트 조회 모드" class="inline-flex p-1 rounded-xl bg-slate-100 border border-[#e2e8f0]">
+              <button
+                type="button"
+                data-mode="SESSION"
+                class="mode-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-white text-[#0f172a] shadow-xs"
+              >
+                회차별 추이
+              </button>
+              <button
+                type="button"
+                data-mode="DAILY"
+                class="mode-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-[#0f172a]"
+              >
+                일별 합산
+              </button>
+            </div>
+
+            <!-- Period Filter Tabs: 전체, 최근 30일, 최근 7일 -->
+            <div role="tablist" aria-label="차트 기간 필터" class="inline-flex p-1 rounded-xl bg-slate-100 border border-[#e2e8f0]">
+              <button
+                type="button"
+                data-period="ALL"
+                class="period-tab px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-white text-[#0f172a] shadow-xs"
+              >
+                전체
+              </button>
+              <button
+                type="button"
+                data-period="30D"
+                class="period-tab px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-[#0f172a]"
+              >
+                최근 30일
+              </button>
+              <button
+                type="button"
+                data-period="7D"
+                class="period-tab px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-[#0f172a]"
+              >
+                최근 7일
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Responsive Canvas Container -->
+        <div id="chartWrapper" class="relative mt-4 w-full h-72 sm:h-80 md:h-[370px] select-none touch-none">
+          <canvas id="stockCanvas" class="w-full h-full block rounded-xl"></canvas>
+
+          <!-- Empty State Overlay inside Chart Area -->
+          <div
+            id="chartEmptyState"
+            class="absolute inset-0 flex flex-col items-center justify-center text-center px-6 bg-slate-50/75 rounded-xl border border-dashed border-[#e2e8f0]"
+          >
+            <div class="w-10 h-10 rounded-xl bg-white border border-[#e2e8f0] text-slate-400 flex items-center justify-center mb-3">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="20" x2="18" y2="10"></line>
+                <line x1="12" y1="20" x2="12" y2="4"></line>
+                <line x1="6" y1="20" x2="6" y2="14"></line>
+              </svg>
+            </div>
+            <p id="chartEmptyTitle" class="text-sm font-semibold text-[#0f172a]">표시할 공부 기록이 없습니다</p>
+            <p id="chartEmptyDesc" class="text-xs text-slate-500 mt-1 max-w-xs leading-relaxed">
+              공부 시간과 집중도를 입력하면 중1 평균 2시간 기준 대비 등락과 집중 상승력이 반영된 주가 그래프가 생성됩니다.
+            </p>
+          </div>
+
+          <!-- Floating Crosshair Tooltip -->
+          <div
+            id="chartTooltip"
+            class="hidden pointer-events-none absolute z-20 w-64 bg-[#0f172a]/95 text-white rounded-xl p-3.5 shadow-lg border border-slate-700 text-xs"
+          >
+            <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-700/80 gap-2">
+              <span id="ttDate" class="font-bold text-white tabular-nums">2026-11-15</span>
+              <span id="ttSessionInfo" class="px-2 py-0.5 rounded bg-slate-800 text-slate-200 font-semibold text-[11px] tabular-nums">1회차</span>
+            </div>
+            <div class="space-y-1.5 tabular-nums">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">공부 시간</span>
+                <span id="ttStudyTime" class="font-semibold text-slate-100">0시간 0분</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">2시간 기준 대비</span>
+                <span id="ttBenchmarkDiff" class="font-semibold text-slate-200">0분</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">집중도</span>
+                <span id="ttFocusRate" class="font-semibold text-slate-100">0%</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">시간 등락 (2h 기준)</span>
+                <span id="ttTimeDelta" class="font-semibold text-slate-100">0원</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">집중 상승력</span>
+                <span id="ttFocusBoost" class="font-semibold text-red-400">+0원</span>
+              </div>
+              <div class="pt-1.5 mt-1.5 border-t border-slate-800 flex items-center justify-between">
+                <span class="text-slate-400">종가 (변동)</span>
+                <span id="ttPriceAndChange" class="font-bold text-white">10,000원 (0원)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Formula & Visual Legend -->
+        <div class="mt-4 pt-3.5 border-t border-slate-100 flex flex-col xl:flex-row xl:items-center justify-between gap-2 text-xs text-slate-500">
+          <div class="flex flex-wrap items-center gap-4">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#dc2626] inline-block"></span>
+              <span>상승 / 2시간 이상</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#2563eb] inline-block"></span>
+              <span>하락 / 2시간 미만</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-3.5 border-t border-dashed border-slate-500 inline-block"></span>
+              <span>하단 점선: 중1 기준 2시간</span>
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-500 tabular-nums">
+            일일 변동 = (일일시간 - 2h) x 2,000원 + 회차시간 x (집중도/100)^1.5 x 1,400원
+          </p>
+        </div>
+      </div>
+
+      <!-- Right / Bottom: Multi-Session Input Form (4 columns) -->
+      <div class="lg:col-span-4 bg-white rounded-2xl border border-[#e2e8f0] p-5 sm:p-6">
+        <div class="pb-4 border-b border-slate-100">
+          <h2 class="text-base sm:text-lg font-bold text-[#0f172a]">공부 기록 추가</h2>
+          <p class="text-xs text-slate-500 mt-0.5">하루 총 2시간 초과 시 상승하며, 고집중일수록 상승폭이 크게 증폭됩니다</p>
+        </div>
+
+        <form id="studyForm" class="mt-4 space-y-4" novalidate>
+          <!-- 1. Date Input & Same-Date Cumulative Status Notice -->
+          <div>
+            <label for="inputDate" class="block text-xs font-semibold text-slate-700 mb-1.5">날짜</label>
+            <input
+              type="date"
+              id="inputDate"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] text-sm font-medium text-[#0f172a] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0f172a]/15 focus:border-[#0f172a] transition tabular-nums"
+            />
+            <p id="dateSessionNotice" class="mt-2 text-[11px] leading-relaxed font-medium text-slate-600 bg-slate-50 border border-[#e2e8f0] rounded-xl px-3 py-2 tabular-nums">
+              선택한 날짜에 등록된 기록이 없습니다. 1회차로 추가됩니다.
+            </p>
+          </div>
+
+          <!-- 2. Study Time Inputs (Hours & Minutes) -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">공부 시간</label>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="relative">
+                <input
+                  type="number"
+                  id="inputHours"
+                  min="0"
+                  max="24"
+                  step="1"
+                  value="2"
+                  class="w-full pl-3.5 pr-11 py-2.5 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] text-sm font-semibold text-[#0f172a] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0f172a]/15 focus:border-[#0f172a] transition tabular-nums"
+                />
+                <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400 pointer-events-none">시간</span>
+              </div>
+              <div class="relative">
+                <input
+                  type="number"
+                  id="inputMinutes"
+                  min="0"
+                  max="59"
+                  step="1"
+                  value="30"
+                  class="w-full pl-3.5 pr-9 py-2.5 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] text-sm font-semibold text-[#0f172a] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0f172a]/15 focus:border-[#0f172a] transition tabular-nums"
+                />
+                <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400 pointer-events-none">분</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Focus Rate Input (1% - 100%, Slider + Number + Quick Presets) -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="inputFocusNumber" class="block text-xs font-semibold text-slate-700">집중도 (1.5제곱 상승 가중치)</label>
+              <div class="relative w-24">
+                <input
+                  type="number"
+                  id="inputFocusNumber"
+                  min="1"
+                  max="100"
+                  step="1"
+                  value="85"
+                  class="w-full pl-3 pr-7 py-1.5 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] text-right text-sm font-bold text-[#0f172a] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0f172a]/15 focus:border-[#0f172a] transition tabular-nums"
+                />
+                <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 pointer-events-none">%</span>
+              </div>
+            </div>
+
+            <div class="py-1.5">
+              <input
+                type="range"
+                id="inputFocusRange"
+                min="1"
+                max="100"
+                step="1"
+                value="85"
+                aria-label="집중도 슬라이더"
+                class="focus-slider w-full"
+              />
+            </div>
+
+            <!-- Focus Quick Preset Buttons -->
+            <div class="grid grid-cols-4 gap-1.5 mt-1.5">
+              <button type="button" data-focus="50" class="focus-preset-btn py-1.5 rounded-lg text-xs font-semibold border border-[#e2e8f0] bg-slate-50 text-slate-600 hover:bg-slate-100 transition cursor-pointer tabular-nums">50%</button>
+              <button type="button" data-focus="70" class="focus-preset-btn py-1.5 rounded-lg text-xs font-semibold border border-[#e2e8f0] bg-slate-50 text-slate-600 hover:bg-slate-100 transition cursor-pointer tabular-nums">70%</button>
+              <button type="button" data-focus="85" class="focus-preset-btn py-1.5 rounded-lg text-xs font-semibold border border-[#0f172a] bg-[#0f172a] text-white transition cursor-pointer tabular-nums">85%</button>
+              <button type="button" data-focus="100" class="focus-preset-btn py-1.5 rounded-lg text-xs font-semibold border border-[#e2e8f0] bg-slate-50 text-slate-600 hover:bg-slate-100 transition cursor-pointer tabular-nums">100%</button>
+            </div>
+          </div>
+
+          <!-- Live Calculation Preview Bar -->
+          <div class="p-3.5 rounded-xl bg-[#f8fafc] border border-[#e2e8f0] space-y-2 text-xs tabular-nums">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-slate-500">해당일 누적 시간</span>
+              <span id="previewDailyTotal" class="font-semibold text-[#0f172a]">2시간 30분</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-slate-500">중1 기준(2시간) 대비</span>
+              <span id="previewBenchmarkDiff" class="font-semibold text-[#dc2626]">+30분 초과</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-slate-500">일일 시간 등락</span>
+              <span id="previewTimeDelta" class="font-semibold text-[#dc2626]">+1,000원</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-slate-500">이번 회차 집중 상승력</span>
+              <span id="previewFocusBoost" class="font-semibold text-[#dc2626]">+2,743원</span>
+            </div>
+            <div class="pt-2 border-t border-slate-200/80 flex items-center justify-between gap-2">
+              <span id="previewFinalLabel" class="font-semibold text-slate-700">예상 일일 주가 변동</span>
+              <span id="previewFinalDelta" class="font-bold text-[#dc2626]">+3,743원</span>
+            </div>
+            <div id="previewMarginalRow" class="hidden flex items-center justify-between gap-2 text-[11px] text-slate-500">
+              <span>직전 회차 대비 추가 변동</span>
+              <span id="previewMarginalDelta" class="font-semibold text-[#dc2626]">+0원</span>
+            </div>
+          </div>
+
+          <!-- Validation Message -->
+          <p id="formErrorMsg" class="hidden text-xs font-medium text-[#dc2626] bg-red-50 border border-red-200 rounded-xl px-3 py-2"></p>
+
+          <!-- Submit Button -->
+          <button
+            type="submit"
+            class="w-full py-3 px-4 rounded-xl bg-[#0f172a] hover:bg-slate-800 active:scale-[0.99] text-white text-sm font-semibold transition cursor-pointer flex items-center justify-center gap-2"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>기록 추가</span>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Individual Sessions Table (Newest First) -->
+    <section aria-label="공부 기록 내역" class="bg-white rounded-2xl border border-[#e2e8f0] overflow-hidden">
+      <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-[#0f172a]">공부 기록 내역</h2>
+          <p class="text-xs text-slate-500 mt-0.5">회차별 공부 시간, 당일 누적 기준 달성 여부, 집중도 상승력 및 주가 변동 이력입니다</p>
+        </div>
+        <span id="tableCountBadge" class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 self-start sm:self-auto tabular-nums">
+          총 0건
+        </span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-[#e2e8f0] bg-[#f8fafc] text-[11px] font-semibold tracking-wider text-slate-500">
+              <th class="py-3.5 px-4 sm:px-6 whitespace-nowrap">날짜 / 회차</th>
+              <th class="py-3.5 px-4 text-right whitespace-nowrap">공부 시간</th>
+              <th class="py-3.5 px-4 text-right whitespace-nowrap">당일 누적 / 기준 달성</th>
+              <th class="py-3.5 px-4 text-right whitespace-nowrap">집중도</th>
+              <th class="py-3.5 px-4 text-right whitespace-nowrap">집중 상승력</th>
+              <th class="py-3.5 px-4 text-right whitespace-nowrap">반영 주가 / 등락</th>
+              <th class="py-3.5 px-4 sm:px-6 text-right whitespace-nowrap">관리</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody" class="divide-y divide-slate-100 text-sm tabular-nums">
+            <!-- Populated dynamically with individual user-entered sessions -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty State inside Table Area -->
+      <div id="tableEmptyState" class="py-12 px-4 text-center">
+        <p class="text-sm font-semibold text-[#0f172a]">등록된 공부 기록이 없습니다</p>
+        <p class="text-xs text-slate-500 mt-1">날짜와 공부 시간, 집중도를 입력하면 중1 기준 2시간 대비 주가 등락이 계산되어 기록됩니다.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // Constants & Storage Configuration
+      // =========================================================================
+      const STORAGE_KEY = 'study_stock_tracker_ms1_v1';
+      const BASE_PRICE = 10000;             // 시작 기준가: 10,000원
+      const MS1_BENCHMARK_HOURS = 2.0;      // 중1 일일 평균 기준 공부 시간: 2시간 (120분)
+      const MS1_BENCHMARK_MINUTES = 120;
+      const TIME_RATE_PER_HOUR = 2000;      // 기준 시간 초과/미달 시 시간당 등락: 2,000원
+      const FOCUS_POWER = 1.5;              // 고집중 증폭 지수: 1.5제곱
+      const FOCUS_RATE_PER_HOUR = 1400;     // 집중도 상승력 단가: 시간당 1,400원
+      const MIN_STOCK_PRICE = 100;          // 주가 최소 하한선: 100원
+
+      // =========================================================================
+      // Application State (Strictly Empty by Default)
+      // =========================================================================
+      let rawSessions = [];       // Array of { id, date, minutes, focusPercent, createdAt }
+      let evaluatedSessions = []; // Chronological session-level items
+      let evaluatedDaily = [];    // Chronological daily aggregated items
+      let viewMode = 'SESSION';   // 'SESSION' (회차별 추이) | 'DAILY' (일별 합산)
+      let periodFilter = 'ALL';   // 'ALL' | '30D' | '7D'
+      let hoveredIdx = -1;
+      let plottedNodes = [];
+
+      // =========================================================================
+      // Date & Formatting Helpers
+      // =========================================================================
+      function getTodayStr() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function parseLocalDate(dateStr) {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+
+      function addDays(dateStr, deltaDays) {
+        const dt = parseLocalDate(dateStr);
+        dt.setDate(dt.getDate() + deltaDays);
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const d = String(dt.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function formatShortDate(dateStr) {
+        const parts = dateStr.split('-');
+        return `${parts[1]}.${parts[2]}`;
+      }
+
+      function formatDuration(totalMinutes) {
+        const safeMins = Math.max(0, Math.round(totalMinutes));
+        const hrs = Math.floor(safeMins / 60);
+        const mins = safeMins % 60;
+        return `${hrs}시간 ${mins}분`;
+      }
+
+      function formatSignedDuration(diffMinutes) {
+        const rounded = Math.round(diffMinutes);
+        if (rounded === 0) return '0분';
+        const sign = rounded > 0 ? '+' : '-';
+        const abs = Math.abs(rounded);
+        const hrs = Math.floor(abs / 60);
+        const mins = abs % 60;
+        if (hrs === 0) return `${sign}${mins}분`;
+        if (mins === 0) return `${sign}${hrs}시간`;
+        return `${sign}${hrs}시간 ${mins}분`;
+      }
+
+      function formatFocus(focusPercent) {
+        const rounded = Math.round(focusPercent * 10) / 10;
+        return Number.isInteger(rounded) ? `${rounded}%` : `${rounded.toFixed(1)}%`;
+      }
+
+      function formatKRW(amount) {
+        return `${Math.round(amount).toLocaleString('ko-KR')}원`;
+      }
+
+      function formatSignedKRW(diff) {
+        const val = Math.round(diff);
+        if (val > 0) return `+${val.toLocaleString('ko-KR')}원`;
+        if (val < 0) return `${val.toLocaleString('ko-KR')}원`;
+        return '0원';
+      }
+
+      function formatSignedPct(pct) {
+        if (pct > 0.0001) return `+${pct.toFixed(2)}%`;
+        if (pct < -0.0001) return `${pct.toFixed(2)}%`;
+        return '0.00%';
+      }
+
+      function generateSessionId() {
+        return `ms1_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      }
+
+      function calcSessionFocusBoost(minutes, focusPercent) {
+        const hours = minutes / 60;
+        return hours * Math.pow(focusPercent / 100, FOCUS_POWER) * FOCUS_RATE_PER_HOUR;
+      }
+
+      // =========================================================================
+      // Storage Persistence
+      // =========================================================================
+      function loadSessions() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            rawSessions = [];
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            rawSessions = parsed.filter(
+              (s) =>
+                s &&
+                typeof s.date === 'string' &&
+                typeof s.minutes === 'number' &&
+                s.minutes > 0 &&
+                typeof s.focusPercent === 'number' &&
+                s.focusPercent >= 1 &&
+                s.focusPercent <= 100
+            );
+          } else {
+            rawSessions = [];
+          }
+        } catch (err) {
+          rawSessions = [];
+        }
+      }
+
+      function saveSessions() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(rawSessions));
+        } catch (err) {
+          showToast('저장 공간 오류로 기록을 저장하지 못했습니다.');
+        }
+      }
+
+      // =========================================================================
+      // Stock Evaluation Engine (MS1 2-Hour Benchmark + 1.5 Power Focus Boost)
+      // =========================================================================
+      function evaluateAllData() {
+        if (rawSessions.length === 0) {
+          evaluatedSessions = [];
+          evaluatedDaily = [];
+          return;
+        }
+
+        // Sort chronologically: date ascending, then createdAt ascending
+        const sorted = [...rawSessions].sort((a, b) => {
+          const dateCmp = a.date.localeCompare(b.date);
+          if (dateCmp !== 0) return dateCmp;
+          return (a.createdAt || 0) - (b.createdAt || 0);
+        });
+
+        // Group sessions by date to preserve exact consistency between session-level and daily-level closing prices
+        const dateGroups = new Map();
+        for (const s of sorted) {
+          if (!dateGroups.has(s.date)) {
+            dateGroups.set(s.date, []);
+          }
+          dateGroups.get(s.date).push(s);
+        }
+
+        evaluatedSessions = [];
+        evaluatedDaily = [];
+
+        let dayStartPrice = BASE_PRICE;
+        let globalIndex = 0;
+        let dayIndex = 0;
+
+        for (const [date, sessionsOnDate] of dateGroups.entries()) {
+          const totalSessionsOnDate = sessionsOnDate.length;
+          let dayCumulativeMinutes = 0;
+          let dayCumulativeFocusBoost = 0;
+          let dayWeightedFocusNumerator = 0;
+          let dayEffectiveMinutes = 0;
+          let prevSessionPrice = dayStartPrice;
+
+          for (let i = 0; i < totalSessionsOnDate; i++) {
+            const s = sessionsOnDate[i];
+            const sessionIndexOnDate = i + 1;
+
+            dayCumulativeMinutes += s.minutes;
+            const dayCumulativeHours = dayCumulativeMinutes / 60;
+            const dayTimeDelta = (dayCumulativeHours - MS1_BENCHMARK_HOURS) * TIME_RATE_PER_HOUR;
+
+            const sessionFocusBoost = calcSessionFocusBoost(s.minutes, s.focusPercent);
+            dayCumulativeFocusBoost += sessionFocusBoost;
+
+            const effectiveMinutes = s.minutes * (s.focusPercent / 100);
+            dayEffectiveMinutes += effectiveMinutes;
+            dayWeightedFocusNumerator += s.minutes * s.focusPercent;
+
+            const dayNetDelta = dayTimeDelta + dayCumulativeFocusBoost;
+            const stockPrice = Math.max(MIN_STOCK_PRICE, Math.round(dayStartPrice + dayNetDelta));
+            const sessionPriceDelta = stockPrice - prevSessionPrice;
+            const sessionChangePct = prevSessionPrice > 0 ? (sessionPriceDelta / prevSessionPrice) * 100 : 0;
+
+            evaluatedSessions.push({
+              id: s.id,
+              globalIndex,
+              isFirstOverall: globalIndex === 0,
+              date,
+              sessionIndexOnDate,
+              totalSessionsOnDate,
+              minutes: s.minutes,
+              hours: s.minutes / 60,
+              dayCumulativeMinutes,
+              dayCumulativeHours,
+              benchmarkDiffMinutes: dayCumulativeMinutes - MS1_BENCHMARK_MINUTES,
+              focusPercent: s.focusPercent,
+              effectiveMinutes,
+              sessionFocusBoost,
+              dayTimeDelta,
+              dayCumulativeFocusBoost,
+              prevPrice: prevSessionPrice,
+              stockPrice,
+              priceDelta: sessionPriceDelta,
+              changePct: sessionChangePct
+            });
+
+            prevSessionPrice = stockPrice;
+            globalIndex += 1;
+          }
+
+          const dayClosePrice = prevSessionPrice;
+          const dayPriceDelta = dayClosePrice - dayStartPrice;
+          const dayChangePct = dayStartPrice > 0 ? (dayPriceDelta / dayStartPrice) * 100 : 0;
+          const dayWeightedFocus = dayCumulativeMinutes > 0 ? dayWeightedFocusNumerator / dayCumulativeMinutes : 0;
+          const dayTimeDeltaFinal = ((dayCumulativeMinutes / 60) - MS1_BENCHMARK_HOURS) * TIME_RATE_PER_HOUR;
+
+          evaluatedDaily.push({
+            dayIndex,
+            isFirstOverall: dayIndex === 0,
+            date,
+            sessionCount: totalSessionsOnDate,
+            minutes: dayCumulativeMinutes,
+            hours: dayCumulativeMinutes / 60,
+            dayCumulativeMinutes,
+            dayCumulativeHours: dayCumulativeMinutes / 60,
+            benchmarkDiffMinutes: dayCumulativeMinutes - MS1_BENCHMARK_MINUTES,
+            focusPercent: dayWeightedFocus,
+            effectiveMinutes: dayEffectiveMinutes,
+            sessionFocusBoost: dayCumulativeFocusBoost,
+            dayTimeDelta: dayTimeDeltaFinal,
+            prevPrice: dayStartPrice,
+            stockPrice: dayClosePrice,
+            priceDelta: dayPriceDelta,
+            changePct: dayChangePct
+          });
+
+          dayStartPrice = dayClosePrice;
+          dayIndex += 1;
+        }
+      }
+
+      // =========================================================================
+      // Recent N-Day Filtering Helper (Among Entered Records Only)
+      // =========================================================================
+      function getAnchorDate() {
+        const todayStr = getTodayStr();
+        if (evaluatedSessions.length === 0) return todayStr;
+        const latestDate = evaluatedSessions[evaluatedSessions.length - 1].date;
+        return latestDate > todayStr ? latestDate : todayStr;
+      }
+
+      function filterByRecentDays(list, days) {
+        if (list.length === 0) return [];
+        const anchorDate = getAnchorDate();
+        const startDate = addDays(anchorDate, -(days - 1));
+        return list.filter((item) => item.date >= startDate && item.date <= anchorDate);
+      }
+
+      // =========================================================================
+      // Top 4 Summary KPI Cards Update
+      // =========================================================================
+      function updateSummaryCards() {
+        // 1. Current Study Stock Price
+        const priceEl = document.getElementById('kpiCurrentPrice');
+        const badgeEl = document.getElementById('kpiPriceBadge');
+        const changeEl = document.getElementById('kpiPriceChange');
+
+        if (evaluatedSessions.length === 0) {
+          priceEl.textContent = formatKRW(BASE_PRICE);
+          priceEl.className = 'text-2xl font-bold tracking-tight text-[#0f172a] tabular-nums';
+          badgeEl.textContent = '기준가';
+          badgeEl.className = 'inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 tabular-nums';
+          changeEl.textContent = '입력된 기록 없음 · 기준가 10,000원';
+          changeEl.className = 'mt-1.5 text-xs font-medium text-slate-500 tabular-nums';
+        } else {
+          const latest = evaluatedSessions[evaluatedSessions.length - 1];
+          const totalVsBase = latest.stockPrice - BASE_PRICE;
+
+          priceEl.textContent = formatKRW(latest.stockPrice);
+          if (latest.stockPrice > BASE_PRICE) {
+            priceEl.className = 'text-2xl font-bold tracking-tight text-[#dc2626] tabular-nums';
+          } else if (latest.stockPrice < BASE_PRICE) {
+            priceEl.className = 'text-2xl font-bold tracking-tight text-[#2563eb] tabular-nums';
+          } else {
+            priceEl.className = 'text-2xl font-bold tracking-tight text-[#0f172a] tabular-nums';
+          }
+
+          if (latest.priceDelta > 0) {
+            badgeEl.textContent = formatSignedPct(latest.changePct);
+            badgeEl.className = 'inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-red-50 text-[#dc2626] tabular-nums';
+            changeEl.textContent = `직전 대비 ${formatSignedKRW(latest.priceDelta)} · 기준가 대비 ${formatSignedKRW(totalVsBase)}`;
+            changeEl.className = 'mt-1.5 text-xs font-semibold text-[#dc2626] tabular-nums';
+          } else if (latest.priceDelta < 0) {
+            badgeEl.textContent = formatSignedPct(latest.changePct);
+            badgeEl.className = 'inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-blue-50 text-[#2563eb] tabular-nums';
+            changeEl.textContent = `직전 대비 ${formatSignedKRW(latest.priceDelta)} · 기준가 대비 ${formatSignedKRW(totalVsBase)}`;
+            changeEl.className = 'mt-1.5 text-xs font-semibold text-[#2563eb] tabular-nums';
+          } else {
+            badgeEl.textContent = '0.00%';
+            badgeEl.className = 'inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 tabular-nums';
+            changeEl.textContent = `직전 대비 0원 · 기준가 대비 ${formatSignedKRW(totalVsBase)}`;
+            changeEl.className = 'mt-1.5 text-xs font-medium text-slate-500 tabular-nums';
+          }
+        }
+
+        // 2. Weekly Study Time Average (Actual entered dates in recent 7 days vs 2h benchmark)
+        const weeklySessions = filterByRecentDays(evaluatedSessions, 7);
+        const weeklyDates = filterByRecentDays(evaluatedDaily, 7);
+        document.getElementById('kpiWeeklyBadge').textContent = `${weeklyDates.length}일 · ${weeklySessions.length}건`;
+
+        const weeklyAvgEl = document.getElementById('kpiWeeklyAvg');
+        const weeklySubEl = document.getElementById('kpiWeeklySubtext');
+
+        if (weeklyDates.length === 0) {
+          weeklyAvgEl.textContent = '-';
+          weeklySubEl.textContent = '최근 7일 내 입력된 기록 없음';
+          weeklySubEl.className = 'mt-1.5 text-xs text-slate-500 tabular-nums';
+        } else {
+          const totalWeeklyMins = weeklySessions.reduce((acc, s) => acc + s.minutes, 0);
+          const dailyAvgMins = Math.round(totalWeeklyMins / weeklyDates.length);
+          const diffMins = dailyAvgMins - MS1_BENCHMARK_MINUTES;
+          weeklyAvgEl.textContent = formatDuration(dailyAvgMins);
+
+          if (diffMins > 0) {
+            weeklySubEl.textContent = `중1 기준(2시간) 대비 ${formatSignedDuration(diffMins)} 초과`;
+            weeklySubEl.className = 'mt-1.5 text-xs font-semibold text-[#dc2626] tabular-nums';
+          } else if (diffMins < 0) {
+            weeklySubEl.textContent = `중1 기준(2시간) 대비 ${formatSignedDuration(diffMins)} 미달`;
+            weeklySubEl.className = 'mt-1.5 text-xs font-semibold text-[#2563eb] tabular-nums';
+          } else {
+            weeklySubEl.textContent = '중1 기준(2시간) 정확히 달성';
+            weeklySubEl.className = 'mt-1.5 text-xs font-semibold text-slate-700 tabular-nums';
+          }
+        }
+
+        // 3. Monthly Study Time Average (Actual entered dates in recent 30 days vs 2h benchmark)
+        const monthlySessions = filterByRecentDays(evaluatedSessions, 30);
+        const monthlyDates = filterByRecentDays(evaluatedDaily, 30);
+        document.getElementById('kpiMonthlyBadge').textContent = `${monthlyDates.length}일 · ${monthlySessions.length}건`;
+
+        const monthlyAvgEl = document.getElementById('kpiMonthlyAvg');
+        const monthlySubEl = document.getElementById('kpiMonthlySubtext');
+
+        if (monthlyDates.length === 0) {
+          monthlyAvgEl.textContent = '-';
+          monthlySubEl.textContent = '최근 30일 내 입력된 기록 없음';
+          monthlySubEl.className = 'mt-1.5 text-xs text-slate-500 tabular-nums';
+        } else {
+          const totalMonthlyMins = monthlySessions.reduce((acc, s) => acc + s.minutes, 0);
+          const dailyAvgMins = Math.round(totalMonthlyMins / monthlyDates.length);
+          const diffMins = dailyAvgMins - MS1_BENCHMARK_MINUTES;
+          monthlyAvgEl.textContent = formatDuration(dailyAvgMins);
+
+          if (diffMins > 0) {
+            monthlySubEl.textContent = `중1 기준(2시간) 대비 ${formatSignedDuration(diffMins)} 초과`;
+            monthlySubEl.className = 'mt-1.5 text-xs font-semibold text-[#dc2626] tabular-nums';
+          } else if (diffMins < 0) {
+            monthlySubEl.textContent = `중1 기준(2시간) 대비 ${formatSignedDuration(diffMins)} 미달`;
+            monthlySubEl.className = 'mt-1.5 text-xs font-semibold text-[#2563eb] tabular-nums';
+          } else {
+            monthlySubEl.textContent = '중1 기준(2시간) 정확히 달성';
+            monthlySubEl.className = 'mt-1.5 text-xs font-semibold text-slate-700 tabular-nums';
+          }
+        }
+
+        // 4. Cumulative Pure Focused Time & Cumulative Focus Boost
+        const totalFocusedEl = document.getElementById('kpiTotalFocused');
+        const weightedBadgeEl = document.getElementById('kpiWeightedFocusBadge');
+        const focusedSubEl = document.getElementById('kpiFocusedSubtext');
+
+        if (evaluatedSessions.length === 0) {
+          totalFocusedEl.textContent = '0시간 0분';
+          weightedBadgeEl.textContent = '집중도 -';
+          weightedBadgeEl.className = 'px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 tabular-nums';
+          focusedSubEl.textContent = '누적 집중 상승력 +0원 · 총 0건';
+        } else {
+          const totalRawMins = evaluatedSessions.reduce((acc, s) => acc + s.minutes, 0);
+          const totalWeightedNumerator = evaluatedSessions.reduce((acc, s) => acc + s.minutes * s.focusPercent, 0);
+          const totalEffectiveMins = evaluatedSessions.reduce((acc, s) => acc + s.effectiveMinutes, 0);
+          const totalFocusBoost = evaluatedSessions.reduce((acc, s) => acc + s.sessionFocusBoost, 0);
+          const weightedAvgFocus = totalRawMins > 0 ? totalWeightedNumerator / totalRawMins : 0;
+
+          totalFocusedEl.textContent = formatDuration(Math.round(totalEffectiveMins));
+          weightedBadgeEl.textContent = `집중도 ${formatFocus(weightedAvgFocus)}`;
+          weightedBadgeEl.className = 'px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-red-50 text-[#dc2626] tabular-nums';
+          focusedSubEl.textContent = `누적 집중 상승력 +${Math.round(totalFocusBoost).toLocaleString('ko-KR')}원 · 총 ${evaluatedSessions.length}건`;
+        }
+
+        // Chart header High / Low stock price stats
+        const statHighPrice = document.getElementById('statHighPrice');
+        const statLowPrice = document.getElementById('statLowPrice');
+        if (evaluatedSessions.length === 0) {
+          statHighPrice.textContent = formatKRW(BASE_PRICE);
+          statLowPrice.textContent = formatKRW(BASE_PRICE);
+        } else {
+          let high = BASE_PRICE;
+          let low = BASE_PRICE;
+          for (const s of evaluatedSessions) {
+            if (s.stockPrice > high) high = s.stockPrice;
+            if (s.stockPrice < low) low = s.stockPrice;
+          }
+          statHighPrice.textContent = formatKRW(high);
+          statLowPrice.textContent = formatKRW(low);
+        }
+      }
+
+      // =========================================================================
+      // Interactive HTML5 Canvas Stock Chart (Dual Bull/Bear + 2h Benchmark Line)
+      // =========================================================================
+      function getChartSeries() {
+        const sourceList = viewMode === 'SESSION' ? evaluatedSessions : evaluatedDaily;
+        if (periodFilter === '7D') return filterByRecentDays(sourceList, 7);
+        if (periodFilter === '30D') return filterByRecentDays(sourceList, 30);
+        return sourceList;
+      }
+
+      function renderChart() {
+        const canvas = document.getElementById('stockCanvas');
+        const wrapper = document.getElementById('chartWrapper');
+        const emptyOverlay = document.getElementById('chartEmptyState');
+        const emptyTitle = document.getElementById('chartEmptyTitle');
+        const emptyDesc = document.getElementById('chartEmptyDesc');
+        const countBadge = document.getElementById('chartPointCountBadge');
+
+        if (!canvas || !wrapper) return;
+
+        const series = getChartSeries();
+        countBadge.textContent = viewMode === 'SESSION'
+          ? `${series.length}개 회차`
+          : `${series.length}개 기록일`;
+
+        const rect = wrapper.getBoundingClientRect();
+        const width = Math.max(280, Math.floor(rect.width));
+        const height = Math.max(250, Math.floor(rect.height));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, width, height);
+
+        plottedNodes = [];
+
+        if (series.length === 0) {
+          emptyOverlay.classList.remove('hidden');
+          if (evaluatedSessions.length === 0) {
+            emptyTitle.textContent = '표시할 공부 기록이 없습니다';
+            emptyDesc.textContent = '공부 시간과 집중도를 입력하면 중1 평균 2시간 기준 대비 등락과 집중 상승력이 반영된 주가 그래프가 생성됩니다.';
+          } else {
+            emptyTitle.textContent = '선택한 기간에 입력된 기록이 없습니다';
+            emptyDesc.textContent = '다른 기간 탭을 선택하거나 해당 기간에 공부 기록을 추가해 주세요.';
+          }
+          return;
+        }
+
+        emptyOverlay.classList.add('hidden');
+
+        const bullRed = '#dc2626';
+        const bearBlue = '#2563eb';
+        const flatSlate = '#64748b';
+
+        const isMobile = width < 520;
+        const padLeft = isMobile ? 14 : 18;
+        const padRight = isMobile ? 72 : 84;
+        const padTop = 20;
+        const padBottom = 28;
+
+        const plotWidth = width - padLeft - padRight;
+        const totalPlotHeight = height - padTop - padBottom;
+
+        // Upper stock chart (68%) & Lower study-hours bar chart with 2h benchmark line (32%)
+        const upperHeight = Math.floor(totalPlotHeight * 0.68);
+        const lowerTop = padTop + upperHeight;
+        const lowerHeight = totalPlotHeight - upperHeight;
+
+        let minPrice = Math.min(BASE_PRICE, series[0].prevPrice);
+        let maxPrice = Math.max(BASE_PRICE, series[0].prevPrice);
+        let maxStudyHours = 2.6; // Ensure 2.0h benchmark line is always comfortably visible
+
+        for (const item of series) {
+          if (item.stockPrice < minPrice) minPrice = item.stockPrice;
+          if (item.stockPrice > maxPrice) maxPrice = item.stockPrice;
+          if (item.dayCumulativeHours > maxStudyHours) {
+            maxStudyHours = item.dayCumulativeHours * 1.12;
+          }
+        }
+
+        const priceSpan = Math.max(maxPrice - minPrice, 800);
+        const yMin = Math.max(0, Math.floor((minPrice - priceSpan * 0.14) / 100) * 100);
+        const yMax = Math.ceil((maxPrice + priceSpan * 0.14) / 100) * 100;
+        const yRange = Math.max(200, yMax - yMin);
+
+        const priceToY = (price) => {
+          const ratio = (price - yMin) / yRange;
+          return padTop + upperHeight - ratio * upperHeight;
+        };
+
+        const indexToX = (idx) => {
+          if (series.length === 1) {
+            return padLeft + plotWidth / 2;
+          }
+          const innerPad = Math.min(28, plotWidth * 0.05);
+          const usableW = Math.max(10, plotWidth - innerPad * 2);
+          return padLeft + innerPad + (idx / (series.length - 1)) * usableW;
+        };
+
+        // 1. Horizontal Price Grid Lines & Right Y-Axis Labels
+        const gridSteps = 4;
+        ctx.font = '500 11px Pretendard, Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+
+        for (let i = 0; i <= gridSteps; i++) {
+          const val = yMin + (yRange * i) / gridSteps;
+          const y = Math.round(priceToY(val)) + 0.5;
+
+          ctx.beginPath();
+          ctx.strokeStyle = '#f1f5f9';
+          ctx.lineWidth = 1;
+          ctx.moveTo(padLeft, y);
+          ctx.lineTo(padLeft + plotWidth, y);
+          ctx.stroke();
+
+          ctx.fillStyle = '#64748b';
+          ctx.fillText(`${Math.round(val).toLocaleString('ko-KR')}원`, padLeft + plotWidth + 8, y);
+        }
+
+        // 2. Base Price (10,000원) Reference Dashed Line
+        const baseY = Math.round(priceToY(BASE_PRICE)) + 0.5;
+        if (baseY >= padTop && baseY <= padTop + upperHeight) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 1;
+          ctx.moveTo(padLeft, baseY);
+          ctx.lineTo(padLeft + plotWidth, baseY);
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.font = '600 10px Pretendard, Inter, sans-serif';
+          ctx.fillStyle = '#64748b';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText('기준 10,000원', padLeft + 4, baseY - 3);
+        }
+
+        // 3. Lower Sub-Panel Divider & MS1 2-Hour Benchmark Line
+        const sepY = Math.round(lowerTop) + 0.5;
+        ctx.beginPath();
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.moveTo(padLeft, sepY);
+        ctx.lineTo(padLeft + plotWidth, sepY);
+        ctx.stroke();
+
+        const barAreaTop = lowerTop + 14;
+        const barAreaHeight = Math.max(18, lowerHeight - 14);
+        const hoursToBarY = (hrs) => {
+          const clamped = Math.max(0, Math.min(maxStudyHours, hrs));
+          return barAreaTop + barAreaHeight - (clamped / maxStudyHours) * barAreaHeight;
+        };
+
+        // 4. Compute Node Coordinates & Draw Study Hours Bars
+        const slotWidth = series.length > 1 ? plotWidth / series.length : 36;
+        const barWidth = Math.max(8, Math.min(28, slotWidth * 0.52));
+
+        for (let i = 0; i < series.length; i++) {
+          const item = series[i];
+          const x = indexToX(i);
+          const y = priceToY(item.stockPrice);
+
+          plottedNodes.push({ x, y, idx: i, data: item });
+
+          const hrsVal = item.dayCumulativeHours;
+          const barTopY = hoursToBarY(hrsVal);
+          const barH = Math.max(4, lowerTop + lowerHeight - barTopY);
+          const barX = x - barWidth / 2;
+
+          // Above/equal 2h benchmark = Bull Red (#dc2626), Below 2h benchmark = Bear Blue (#2563eb)
+          const meetsBenchmark = item.dayCumulativeMinutes >= MS1_BENCHMARK_MINUTES;
+          const opacity = 0.28 + (item.focusPercent / 100) * 0.65;
+          ctx.fillStyle = meetsBenchmark
+            ? `rgba(220, 38, 38, ${opacity.toFixed(2)})`
+            : `rgba(37, 99, 235, ${opacity.toFixed(2)})`;
+
+          ctx.beginPath();
+          if (ctx.roundRect) {
+            ctx.roundRect(barX, barTopY, barWidth, barH, [3, 3, 0, 0]);
+          } else {
+            ctx.rect(barX, barTopY, barWidth, barH);
+          }
+          ctx.fill();
+        }
+
+        // Draw "중1 평균 2시간" Horizontal Dashed Benchmark Line across Lower Sub-Chart
+        const benchY = Math.round(hoursToBarY(MS1_BENCHMARK_HOURS)) + 0.5;
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1.2;
+        ctx.moveTo(padLeft, benchY);
+        ctx.lineTo(padLeft + plotWidth, benchY);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.font = '600 10px Pretendard, Inter, sans-serif';
+        ctx.fillStyle = '#475569';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('중1 기준 2h', padLeft + plotWidth + 8, benchY);
+
+        // 5. Stock Trend Line & Segment Area Shading (Bull Red vs Bear Blue)
+        if (plottedNodes.length > 1) {
+          for (let i = 1; i < plottedNodes.length; i++) {
+            const prev = plottedNodes[i - 1];
+            const curr = plottedNodes[i];
+            const diff = curr.data.stockPrice - prev.data.stockPrice;
+
+            const segColor = diff > 0 ? bullRed : diff < 0 ? bearBlue : flatSlate;
+            const fillTopColor = diff > 0
+              ? 'rgba(220, 38, 38, 0.14)'
+              : diff < 0
+              ? 'rgba(37, 99, 235, 0.14)'
+              : 'rgba(100, 116, 139, 0.08)';
+
+            const segGrad = ctx.createLinearGradient(0, padTop, 0, padTop + upperHeight);
+            segGrad.addColorStop(0, fillTopColor);
+            segGrad.addColorStop(1, 'rgba(255, 255, 255, 0.00)');
+
+            ctx.beginPath();
+            ctx.moveTo(prev.x, padTop + upperHeight);
+            ctx.lineTo(prev.x, prev.y);
+            ctx.lineTo(curr.x, curr.y);
+            ctx.lineTo(curr.x, padTop + upperHeight);
+            ctx.closePath();
+            ctx.fillStyle = segGrad;
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.strokeStyle = segColor;
+            ctx.lineWidth = 2.5;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+            ctx.moveTo(prev.x, prev.y);
+            ctx.lineTo(curr.x, curr.y);
+            ctx.stroke();
+          }
+        }
+
+        // 6. Data Points (Colored by that point's price delta)
+        for (let i = 0; i < plottedNodes.length; i++) {
+          const node = plottedNodes[i];
+          const delta = node.data.priceDelta;
+          const ptColor = delta > 0 ? bullRed : delta < 0 ? bearBlue : flatSlate;
+          const isSingle = plottedNodes.length === 1;
+
+          if (isSingle) {
+            ctx.beginPath();
+            ctx.arc(node.x, node.y, 10, 0, Math.PI * 2);
+            ctx.fillStyle = delta > 0
+              ? 'rgba(220, 38, 38, 0.14)'
+              : delta < 0
+              ? 'rgba(37, 99, 235, 0.14)'
+              : 'rgba(100, 116, 139, 0.14)';
+            ctx.fill();
+          }
+
+          ctx.beginPath();
+          ctx.arc(node.x, node.y, isSingle ? 5 : 3.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = ptColor;
+          ctx.stroke();
+        }
+
+        // 7. X-Axis Labels
+        ctx.font = '500 11px Pretendard, Inter, sans-serif';
+        ctx.fillStyle = '#64748b';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+
+        const maxLabels = isMobile ? 4 : 7;
+        const step = Math.max(1, Math.ceil(plottedNodes.length / maxLabels));
+        const labelY = height - padBottom + 8;
+
+        const buildXLabel = (nodeData) => {
+          if (viewMode === 'SESSION' && nodeData.totalSessionsOnDate > 1) {
+            return `${formatShortDate(nodeData.date)}(${nodeData.sessionIndexOnDate})`;
+          }
+          return formatShortDate(nodeData.date);
+        };
+
+        for (let i = 0; i < plottedNodes.length; i += step) {
+          const node = plottedNodes[i];
+          ctx.fillText(buildXLabel(node.data), node.x, labelY);
+        }
+        const lastIdx = plottedNodes.length - 1;
+        if (lastIdx > 0 && lastIdx % step >= Math.ceil(step * 0.55)) {
+          ctx.fillText(buildXLabel(plottedNodes[lastIdx].data), plottedNodes[lastIdx].x, labelY);
+        }
+
+        // 8. Interactive Crosshair Highlight
+        if (hoveredIdx >= 0 && hoveredIdx < plottedNodes.length) {
+          const active = plottedNodes[hoveredIdx];
+          const delta = active.data.priceDelta;
+          const activeColor = delta > 0 ? bullRed : delta < 0 ? bearBlue : flatSlate;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 1;
+
+          ctx.moveTo(active.x, padTop);
+          ctx.lineTo(active.x, lowerTop + lowerHeight);
+
+          ctx.moveTo(padLeft, active.y);
+          ctx.lineTo(padLeft + plotWidth, active.y);
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.beginPath();
+          ctx.arc(active.x, active.y, 8, 0, Math.PI * 2);
+          ctx.fillStyle = delta > 0
+            ? 'rgba(220, 38, 38, 0.22)'
+            : delta < 0
+            ? 'rgba(37, 99, 235, 0.22)'
+            : 'rgba(100, 116, 139, 0.22)';
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(active.x, active.y, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = activeColor;
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+        }
+      }
+
+      // =========================================================================
+      // Chart Pointer (Mouse & Touch) Crosshair & Tooltip
+      // =========================================================================
+      function handlePointerMove(clientX) {
+        const wrapper = document.getElementById('chartWrapper');
+        const tooltip = document.getElementById('chartTooltip');
+        if (!wrapper || !tooltip || plottedNodes.length === 0) return;
+
+        const rect = wrapper.getBoundingClientRect();
+        const relX = clientX - rect.left;
+
+        let nearestIdx = 0;
+        let minDist = Infinity;
+        for (let i = 0; i < plottedNodes.length; i++) {
+          const dist = Math.abs(plottedNodes[i].x - relX);
+          if (dist < minDist) {
+            minDist = dist;
+            nearestIdx = i;
+          }
+        }
+
+        if (hoveredIdx !== nearestIdx) {
+          hoveredIdx = nearestIdx;
+          renderChart();
+        }
+
+        const node = plottedNodes[nearestIdx];
+        const d = node.data;
+
+        document.getElementById('ttDate').textContent = d.date;
+        if (viewMode === 'SESSION') {
+          document.getElementById('ttSessionInfo').textContent =
+            d.totalSessionsOnDate > 1
+              ? `${d.sessionIndexOnDate}회차 (당일 누적 ${formatDuration(d.dayCumulativeMinutes)})`
+              : `${d.sessionIndexOnDate}회차`;
+        } else {
+          document.getElementById('ttSessionInfo').textContent = `일별 합산 (${d.sessionCount}회차)`;
+        }
+
+        document.getElementById('ttStudyTime').textContent = formatDuration(d.minutes);
+
+        const benchEl = document.getElementById('ttBenchmarkDiff');
+        if (d.benchmarkDiffMinutes > 0) {
+          benchEl.textContent = `${formatSignedDuration(d.benchmarkDiffMinutes)} 초과`;
+          benchEl.className = 'font-semibold text-red-400';
+        } else if (d.benchmarkDiffMinutes < 0) {
+          benchEl.textContent = `${formatSignedDuration(d.benchmarkDiffMinutes)} 미달`;
+          benchEl.className = 'font-semibold text-blue-400';
+        } else {
+          benchEl.textContent = '기준 2시간 달성';
+          benchEl.className = 'font-semibold text-slate-200';
+        }
+
+        document.getElementById('ttFocusRate').textContent =
+          viewMode === 'DAILY' && d.sessionCount > 1
+            ? `평균 ${formatFocus(d.focusPercent)}`
+            : formatFocus(d.focusPercent);
+
+        const timeDeltaEl = document.getElementById('ttTimeDelta');
+        timeDeltaEl.textContent = formatSignedKRW(d.dayTimeDelta);
+        timeDeltaEl.className = d.dayTimeDelta > 0
+          ? 'font-semibold text-red-400'
+          : d.dayTimeDelta < 0
+          ? 'font-semibold text-blue-400'
+          : 'font-semibold text-slate-200';
+
+        document.getElementById('ttFocusBoost').textContent = `+${Math.round(d.sessionFocusBoost).toLocaleString('ko-KR')}원`;
+
+        const priceAndChangeEl = document.getElementById('ttPriceAndChange');
+        priceAndChangeEl.textContent = `${formatKRW(d.stockPrice)} (${formatSignedKRW(d.priceDelta)})`;
+        priceAndChangeEl.className = d.priceDelta > 0
+          ? 'font-bold text-red-400'
+          : d.priceDelta < 0
+          ? 'font-bold text-blue-400'
+          : 'font-bold text-white';
+
+        tooltip.classList.remove('hidden');
+
+        const ttWidth = 256;
+        const ttHeight = tooltip.offsetHeight || 200;
+        let leftPos = node.x + 14;
+        if (leftPos + ttWidth > rect.width - 8) {
+          leftPos = node.x - ttWidth - 14;
+        }
+        leftPos = Math.max(8, Math.min(rect.width - ttWidth - 8, leftPos));
+
+        let topPos = node.y - ttHeight / 2;
+        topPos = Math.max(8, Math.min(rect.height - ttHeight - 12, topPos));
+
+        tooltip.style.left = `${leftPos}px`;
+        tooltip.style.top = `${topPos}px`;
+      }
+
+      function hideTooltip() {
+        if (hoveredIdx !== -1) {
+          hoveredIdx = -1;
+          renderChart();
+        }
+        const tooltip = document.getElementById('chartTooltip');
+        if (tooltip) tooltip.classList.add('hidden');
+      }
+
+      // =========================================================================
+      // Individual Sessions Table Rendering (Newest First)
+      // =========================================================================
+      function renderHistoryTable() {
+        const tbody = document.getElementById('historyTableBody');
+        const emptyState = document.getElementById('tableEmptyState');
+        const countBadge = document.getElementById('tableCountBadge');
+
+        countBadge.textContent = `총 ${evaluatedSessions.length}건`;
+
+        if (evaluatedSessions.length === 0) {
+          tbody.innerHTML = '';
+          emptyState.classList.remove('hidden');
+          return;
+        }
+
+        emptyState.classList.add('hidden');
+
+        // Display newest sessions first
+        const newestFirst = [...evaluatedSessions].reverse();
+
+        tbody.innerHTML = newestFirst.map((item) => {
+          // Benchmark status badge based on cumulative daily study minutes vs 120m
+          let statusBadge = '';
+          if (item.dayCumulativeMinutes > MS1_BENCHMARK_MINUTES) {
+            statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-red-50 text-[#dc2626]">기준 초과</span>`;
+          } else if (item.dayCumulativeMinutes === MS1_BENCHMARK_MINUTES) {
+            statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700">기준 달성</span>`;
+          } else {
+            statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 text-[#2563eb]">기준 미달</span>`;
+          }
+
+          // Price delta badge (Red for up, Blue for down, Slate for flat)
+          let deltaBadge = '';
+          if (item.priceDelta > 0) {
+            deltaBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-red-50 text-[#dc2626]">${formatSignedKRW(item.priceDelta)}</span>`;
+          } else if (item.priceDelta < 0) {
+            deltaBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-blue-50 text-[#2563eb]">${formatSignedKRW(item.priceDelta)}</span>`;
+          } else {
+            deltaBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-600">0원</span>`;
+          }
+
+          const focusBarColor = item.focusPercent >= 80 ? 'bg-[#dc2626]' : 'bg-[#2563eb]';
+
+          return `
+            <tr class="hover:bg-slate-50/90 transition">
+              <td class="py-3.5 px-4 sm:px-6 whitespace-nowrap">
+                <div class="inline-flex items-center gap-2">
+                  <span class="font-semibold text-[#0f172a]">${item.date}</span>
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 border border-[#e2e8f0]">${item.sessionIndexOnDate}회차</span>
+                </div>
+              </td>
+              <td class="py-3.5 px-4 text-right font-medium text-slate-700 whitespace-nowrap">${formatDuration(item.minutes)}</td>
+              <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                <div class="inline-flex items-center justify-end gap-2">
+                  <span class="text-xs font-medium text-slate-600">${formatDuration(item.dayCumulativeMinutes)}</span>
+                  ${statusBadge}
+                </div>
+              </td>
+              <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                <div class="inline-flex items-center justify-end gap-2">
+                  <div class="w-14 h-1.5 rounded-full bg-slate-100 overflow-hidden hidden sm:block">
+                    <div class="h-full rounded-full ${focusBarColor}" style="width: ${Math.min(100, Math.max(4, item.focusPercent))}%"></div>
+                  </div>
+                  <span class="font-semibold text-[#0f172a]">${formatFocus(item.focusPercent)}</span>
+                </div>
+              </td>
+              <td class="py-3.5 px-4 text-right font-semibold text-[#dc2626] whitespace-nowrap">+${Math.round(item.sessionFocusBoost).toLocaleString('ko-KR')}원</td>
+              <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                <div class="inline-flex items-center justify-end gap-2">
+                  <span class="font-bold text-[#0f172a]">${formatKRW(item.stockPrice)}</span>
+                  ${deltaBadge}
+                </div>
+              </td>
+              <td class="py-3.5 px-4 sm:px-6 text-right whitespace-nowrap">
+                <button
+                  type="button"
+                  data-delete-id="${item.id}"
+                  class="delete-session-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-500 hover:text-[#dc2626] hover:bg-red-50 border border-transparent hover:border-red-200 transition cursor-pointer"
+                >
+                  삭제
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // =========================================================================
+      // Input Form Synchronization & Live Preview Calculation
+      // =========================================================================
+      function syncFocusUI(rawVal) {
+        const clamped = Math.max(1, Math.min(100, Math.round(Number(rawVal) || 1)));
+        document.getElementById('inputFocusNumber').value = clamped;
+        document.getElementById('inputFocusRange').value = clamped;
+
+        document.querySelectorAll('.focus-preset-btn').forEach((btn) => {
+          const presetVal = Number(btn.getAttribute('data-focus'));
+          if (presetVal === clamped) {
+            btn.className = 'focus-preset-btn py-1.5 rounded-lg text-xs font-semibold border border-[#0f172a] bg-[#0f172a] text-white transition cursor-pointer tabular-nums';
+          } else {
+            btn.className = 'focus-preset-btn py-1.5 rounded-lg text-xs font-semibold border border-[#e2e8f0] bg-slate-50 text-slate-600 hover:bg-slate-100 transition cursor-pointer tabular-nums';
+          }
+        });
+
+        updateFormLivePreview();
+      }
+
+      function updateFormLivePreview() {
+        const dateVal = document.getElementById('inputDate').value || getTodayStr();
+        const hrs = Math.max(0, Math.min(24, parseInt(document.getElementById('inputHours').value, 10) || 0));
+        const mins = Math.max(0, Math.min(59, parseInt(document.getElementById('inputMinutes').value, 10) || 0));
+        const focusPct = Math.max(1, Math.min(100, Number(document.getElementById('inputFocusNumber').value) || 1));
+
+        const inputMinutes = hrs * 60 + mins;
+
+        // Inspect existing sessions on selected date
+        const existingOnDate = rawSessions.filter((s) => s.date === dateVal);
+        const existingCount = existingOnDate.length;
+        const existingMinutes = existingOnDate.reduce((acc, s) => acc + s.minutes, 0);
+        const existingFocusBoost = existingOnDate.reduce(
+          (acc, s) => acc + calcSessionFocusBoost(s.minutes, s.focusPercent),
+          0
+        );
+
+        // Update same-date session notice
+        const noticeEl = document.getElementById('dateSessionNotice');
+        if (existingCount > 0) {
+          noticeEl.textContent = `선택한 날짜에 ${existingCount}건(${formatDuration(existingMinutes)})이 기록되어 있습니다. ${existingCount + 1}회차로 합산 반영됩니다.`;
+          noticeEl.className = 'mt-2 text-[11px] leading-relaxed font-medium text-[#2563eb] bg-blue-50/80 border border-blue-200/80 rounded-xl px-3 py-2 tabular-nums';
+        } else {
+          noticeEl.textContent = '선택한 날짜에 등록된 기록이 없습니다. 1회차로 추가됩니다.';
+          noticeEl.className = 'mt-2 text-[11px] leading-relaxed font-medium text-slate-600 bg-slate-50 border border-[#e2e8f0] rounded-xl px-3 py-2 tabular-nums';
+        }
+
+        // Projected daily totals
+        const projectedDailyMinutes = existingMinutes + inputMinutes;
+        const projectedDailyHours = projectedDailyMinutes / 60;
+        const benchmarkDiffMins = projectedDailyMinutes - MS1_BENCHMARK_MINUTES;
+        const projectedDailyTimeDelta = (projectedDailyHours - MS1_BENCHMARK_HOURS) * TIME_RATE_PER_HOUR;
+        const thisSessionFocusBoost = calcSessionFocusBoost(inputMinutes, focusPct);
+        const projectedDailyNetDelta = projectedDailyTimeDelta + existingFocusBoost + thisSessionFocusBoost;
+
+        document.getElementById('previewDailyTotal').textContent =
+          existingCount > 0
+            ? `${formatDuration(projectedDailyMinutes)} (기존 ${formatDuration(existingMinutes)} + 추가)`
+            : formatDuration(projectedDailyMinutes);
+
+        const benchEl = document.getElementById('previewBenchmarkDiff');
+        if (benchmarkDiffMins > 0) {
+          benchEl.textContent = `${formatSignedDuration(benchmarkDiffMins)} 초과`;
+          benchEl.className = 'font-semibold text-[#dc2626]';
+        } else if (benchmarkDiffMins < 0) {
+          benchEl.textContent = `${formatSignedDuration(benchmarkDiffMins)} 미달`;
+          benchEl.className = 'font-semibold text-[#2563eb]';
+        } else {
+          benchEl.textContent = '기준 2시간 정확히 달성';
+          benchEl.className = 'font-semibold text-slate-700';
+        }
+
+        const timeDeltaEl = document.getElementById('previewTimeDelta');
+        timeDeltaEl.textContent = formatSignedKRW(projectedDailyTimeDelta);
+        timeDeltaEl.className = projectedDailyTimeDelta > 0
+          ? 'font-semibold text-[#dc2626]'
+          : projectedDailyTimeDelta < 0
+          ? 'font-semibold text-[#2563eb]'
+          : 'font-semibold text-slate-700';
+
+        document.getElementById('previewFocusBoost').textContent =
+          `+${Math.round(thisSessionFocusBoost).toLocaleString('ko-KR')}원`;
+
+        const finalDeltaEl = document.getElementById('previewFinalDelta');
+        const roundedFinalDelta = Math.round(projectedDailyNetDelta);
+        finalDeltaEl.textContent = formatSignedKRW(roundedFinalDelta);
+        finalDeltaEl.className = roundedFinalDelta > 0
+          ? 'font-bold text-[#dc2626]'
+          : roundedFinalDelta < 0
+          ? 'font-bold text-[#2563eb]'
+          : 'font-bold text-slate-700';
+
+        // If same-day sessions already exist, also show marginal session impact
+        const marginalRow = document.getElementById('previewMarginalRow');
+        const marginalDeltaEl = document.getElementById('previewMarginalDelta');
+        if (existingCount > 0) {
+          const marginalDelta = Math.round((inputMinutes / 60) * TIME_RATE_PER_HOUR + thisSessionFocusBoost);
+          marginalRow.classList.remove('hidden');
+          marginalRow.classList.add('flex');
+          marginalDeltaEl.textContent = formatSignedKRW(marginalDelta);
+          marginalDeltaEl.className = marginalDelta > 0
+            ? 'font-semibold text-[#dc2626]'
+            : marginalDelta < 0
+            ? 'font-semibold text-[#2563eb]'
+            : 'font-semibold text-slate-600';
+        } else {
+          marginalRow.classList.add('hidden');
+          marginalRow.classList.remove('flex');
+        }
+      }
+
+      // =========================================================================
+      // Status Toast Notification
+      // =========================================================================
+      function showToast(message) {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+
+        const toast = document.createElement('div');
+        toast.className = 'pointer-events-auto bg-[#0f172a] text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg border border-slate-700 flex items-center justify-between gap-3 transition-all duration-200 opacity-0 translate-y-2';
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        requestAnimationFrame(() => {
+          toast.classList.remove('opacity-0', 'translate-y-2');
+        });
+
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => {
+            if (toast.parentNode) toast.parentNode.removeChild(toast);
+          }, 220);
+        }, 2800);
+      }
+
+      // =========================================================================
+      // Master UI Refresh
+      // =========================================================================
+      function refreshAll() {
+        evaluateAllData();
+        updateSummaryCards();
+        renderChart();
+        renderHistoryTable();
+        updateFormLivePreview();
+      }
+
+      // =========================================================================
+      // Event Listeners
+      // =========================================================================
+      function bindEvents() {
+        const inputDate = document.getElementById('inputDate');
+        const inputHours = document.getElementById('inputHours');
+        const inputMinutes = document.getElementById('inputMinutes');
+        const inputFocusRange = document.getElementById('inputFocusRange');
+        const inputFocusNumber = document.getElementById('inputFocusNumber');
+        const formErrorMsg = document.getElementById('formErrorMsg');
+
+        inputDate.value = getTodayStr();
+
+        inputDate.addEventListener('change', () => {
+          formErrorMsg.classList.add('hidden');
+          updateFormLivePreview();
+        });
+
+        inputHours.addEventListener('input', () => {
+          formErrorMsg.classList.add('hidden');
+          updateFormLivePreview();
+        });
+
+        inputMinutes.addEventListener('input', () => {
+          formErrorMsg.classList.add('hidden');
+          updateFormLivePreview();
+        });
+
+        inputFocusRange.addEventListener('input', (e) => {
+          formErrorMsg.classList.add('hidden');
+          syncFocusUI(e.target.value);
+        });
+
+        inputFocusNumber.addEventListener('input', (e) => {
+          formErrorMsg.classList.add('hidden');
+          const val = parseInt(e.target.value, 10);
+          if (!Number.isNaN(val) && val >= 1 && val <= 100) {
+            inputFocusRange.value = val;
+            document.querySelectorAll('.focus-preset-btn').forEach((btn) => {
+              const presetVal = Number(btn.getAttribute('data-focus'));
+              if (presetVal === val) {
+                btn.className = 'focus-preset-btn py-1.5 rounded-lg text-xs font-semibold border border-[#0f172a] bg-[#0f172a] text-white transition cursor-pointer tabular-nums';
+              } else {
+                btn.className = 'focus-preset-btn py-1.5 rounded-lg text-xs font-semibold border border-[#e2e8f0] bg-slate-50 text-slate-600 hover:bg-slate-100 transition cursor-pointer tabular-nums';
+              }
+            });
+            updateFormLivePreview();
+          }
+        });
+
+        inputFocusNumber.addEventListener('blur', (e) => {
+          syncFocusUI(e.target.value);
+        });
+
+        document.querySelectorAll('.focus-preset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            formErrorMsg.classList.add('hidden');
+            syncFocusUI(btn.getAttribute('data-focus'));
+          });
+        });
+
+        // Submit Form: Append as an individual new session on the selected date
+        document.getElementById('studyForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          formErrorMsg.classList.add('hidden');
+
+          const dateVal = inputDate.value;
+          if (!dateVal) {
+            formErrorMsg.textContent = '날짜를 선택해 주세요.';
+            formErrorMsg.classList.remove('hidden');
+            return;
+          }
+
+          const hrs = parseInt(inputHours.value, 10) || 0;
+          const mins = parseInt(inputMinutes.value, 10) || 0;
+
+          if (hrs < 0 || hrs > 24 || mins < 0 || mins > 59) {
+            formErrorMsg.textContent = '시간은 0~24, 분은 0~59 범위로 입력해 주세요.';
+            formErrorMsg.classList.remove('hidden');
+            return;
+          }
+
+          const addedMinutes = hrs * 60 + mins;
+          if (addedMinutes <= 0) {
+            formErrorMsg.textContent = '공부 시간을 1분 이상 입력해 주세요.';
+            formErrorMsg.classList.remove('hidden');
+            return;
+          }
+
+          if (addedMinutes > 1440) {
+            formErrorMsg.textContent = '1회 공부 시간은 최대 24시간까지 입력할 수 있습니다.';
+            formErrorMsg.classList.remove('hidden');
+            return;
+          }
+
+          const focusVal = Math.max(1, Math.min(100, Math.round(Number(inputFocusNumber.value) || 0)));
+          if (focusVal < 1 || focusVal > 100) {
+            formErrorMsg.textContent = '집중도는 1%에서 100% 사이로 입력해 주세요.';
+            formErrorMsg.classList.remove('hidden');
+            return;
+          }
+
+          const roundNumber = rawSessions.filter((s) => s.date === dateVal).length + 1;
+
+          rawSessions.push({
+            id: generateSessionId(),
+            date: dateVal,
+            minutes: addedMinutes,
+            focusPercent: focusVal,
+            createdAt: Date.now()
+          });
+
+          saveSessions();
+          refreshAll();
+
+          const latestSession = evaluatedSessions.find(
+            (s) => s.date === dateVal && s.sessionIndexOnDate === roundNumber
+          );
+          const deltaText = latestSession ? formatSignedKRW(latestSession.priceDelta) : '';
+          showToast(
+            `${dateVal} ${roundNumber}회차 기록 추가 완료 (${formatDuration(addedMinutes)}, 집중도 ${formatFocus(focusVal)}, 주가 ${deltaText}).`
+          );
+        });
+
+        // View Mode Tabs: 회차별 추이 vs 일별 합산
+        document.querySelectorAll('.mode-tab').forEach((tab) => {
+          tab.addEventListener('click', () => {
+            viewMode = tab.getAttribute('data-mode');
+            hideTooltip();
+
+            document.querySelectorAll('.mode-tab').forEach((t) => {
+              if (t === tab) {
+                t.className = 'mode-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-white text-[#0f172a] shadow-xs';
+              } else {
+                t.className = 'mode-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-[#0f172a]';
+              }
+            });
+
+            renderChart();
+          });
+        });
+
+        // Period Filter Tabs: 전체, 최근 30일, 최근 7일
+        document.querySelectorAll('.period-tab').forEach((tab) => {
+          tab.addEventListener('click', () => {
+            periodFilter = tab.getAttribute('data-period');
+            hideTooltip();
+
+            document.querySelectorAll('.period-tab').forEach((t) => {
+              if (t === tab) {
+                t.className = 'period-tab px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-white text-[#0f172a] shadow-xs';
+              } else {
+                t.className = 'period-tab px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-[#0f172a]';
+              }
+            });
+
+            renderChart();
+          });
+        });
+
+        // Chart Mouse & Touch Interactions
+        const chartWrapper = document.getElementById('chartWrapper');
+        chartWrapper.addEventListener('mousemove', (e) => {
+          handlePointerMove(e.clientX);
+        });
+        chartWrapper.addEventListener('mouseleave', () => {
+          hideTooltip();
+        });
+        chartWrapper.addEventListener('touchstart', (e) => {
+          if (e.touches && e.touches.length > 0) {
+            handlePointerMove(e.touches[0].clientX);
+          }
+        }, { passive: true });
+        chartWrapper.addEventListener('touchmove', (e) => {
+          if (e.touches && e.touches.length > 0) {
+            handlePointerMove(e.touches[0].clientX);
+          }
+        }, { passive: true });
+        chartWrapper.addEventListener('touchend', () => {
+          setTimeout(hideTooltip, 1500);
+        });
+
+        // Individual Session Delete Button
+        document.getElementById('historyTableBody').addEventListener('click', (e) => {
+          const btn = e.target.closest('.delete-session-btn');
+          if (!btn) return;
+          const idToDelete = btn.getAttribute('data-delete-id');
+          const target = evaluatedSessions.find((s) => s.id === idToDelete);
+          if (!target) return;
+
+          rawSessions = rawSessions.filter((s) => s.id !== idToDelete);
+          saveSessions();
+          hideTooltip();
+          refreshAll();
+          showToast(`${target.date} ${target.sessionIndexOnDate}회차 기록이 삭제되었습니다.`);
+        });
+
+        // Two-Step Clear All Confirmation
+        const resetDefaultGroup = document.getElementById('resetDefaultGroup');
+        const resetConfirmGroup = document.getElementById('resetConfirmGroup');
+
+        document.getElementById('btnResetPrompt').addEventListener('click', () => {
+          if (rawSessions.length === 0) {
+            showToast('초기화할 기록이 없습니다.');
+            return;
+          }
+          resetDefaultGroup.classList.add('hidden');
+          resetConfirmGroup.classList.remove('hidden');
+          resetConfirmGroup.classList.add('flex');
+        });
+
+        document.getElementById('btnResetCancel').addEventListener('click', () => {
+          resetConfirmGroup.classList.add('hidden');
+          resetConfirmGroup.classList.remove('flex');
+          resetDefaultGroup.classList.remove('hidden');
+        });
+
+        document.getElementById('btnResetConfirm').addEventListener('click', () => {
+          rawSessions = [];
+          saveSessions();
+          hideTooltip();
+          refreshAll();
+          resetConfirmGroup.classList.add('hidden');
+          resetConfirmGroup.classList.remove('flex');
+          resetDefaultGroup.classList.remove('hidden');
+          showToast('모든 기록이 초기화되었습니다.');
+        });
+
+        // Responsive Window Resize
+        window.addEventListener('resize', () => {
+          renderChart();
+        });
+      }
+
+      // =========================================================================
+      // Initialization
+      // =========================================================================
+      window.addEventListener('DOMContentLoaded', () => {
+        loadSessions();
+        bindEvents();
+        refreshAll();
+      });
+    })();
+  </script>
+</body>
+</html>
+```
